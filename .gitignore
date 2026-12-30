@@ -1,0 +1,9 @@
+.env
+brief.docx
+target-sites.md
+runs/
+notes/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.zip
