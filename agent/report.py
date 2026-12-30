@@ -51,6 +51,7 @@ class RunReport:
     def finish(self, result: Result) -> Path:
         """Write steps.json and report.md. Returns the path of report.md."""
         result_data = self._masked(result.model_dump(mode="json"))
+        result_data["report_dir"] = self.path.name  # no personal folder names in a shared report
         data = {"task": self.task, "result": result_data, "steps": self.steps}
         (self.path / "steps.json").write_text(json.dumps(data, indent=2), encoding="utf-8")
         report = self.path / "report.md"

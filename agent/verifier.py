@@ -59,9 +59,9 @@ def check_evidence(action: Action, view: PageView, visited_text: list[str]) -> l
     quote = _normalise(action.quote or "")
     if quote and quote in _box_values(view):
         pass  # the exact value of a box counts as proof, however short
-    elif len(quote) < MIN_QUOTE:
+    elif len(quote) < MIN_QUOTE and sum(c.isdigit() for c in quote) < 3:  # "£23.21" is short but clear
         problems.append(f"The quote is missing or shorter than {MIN_QUOTE} characters.")
-    elif not _contains(_normalise(view.text), quote):
+    elif not _contains(_normalise(view.text), quote, joined=True):
         problems.append("The quote is not in the visible text of the current page.")
     if action.action == "blocked":
         return problems
@@ -78,7 +78,7 @@ def check_evidence(action: Action, view: PageView, visited_text: list[str]) -> l
         problems.append("There is no answer.")
     for number in _numbers(action.answer or ""):
         if not seen(number):
-            problems.append(f"'{number}' in the answer was not on any page visited.")
+            problems.append(f"'{number}' in the answer was not visible on any page visited. Leave it out or find it.")
 
     # So must every value the agent says it compared.
     for item in action.compared or []:
@@ -93,10 +93,11 @@ def check_evidence(action: Action, view: PageView, visited_text: list[str]) -> l
 
 
 async def judge(
-    llm: LLM, task: str, finish: FinishLine, action: Action, steps: list[Step], view: PageView
+    llm: LLM, task: str, finish: FinishLine, action: Action, steps: list[Step], view: PageView,
+    visited_text: list[str],
 ) -> Verdict:
     """Ask the judge model whether the task was really achieved."""
-    return await llm.ask(judge_messages(task, finish, action, steps, view), Verdict)
+    return await llm.ask(judge_messages(task, finish, action, steps, view, visited_text), Verdict)
 
 
 def _normalise(text: str) -> str:
@@ -108,13 +109,14 @@ def _normalise(text: str) -> str:
     return " ".join(text.split()).casefold()
 
 
-def _contains(haystack: str, needle: str) -> bool:
+def _contains(haystack: str, needle: str, joined: bool = False) -> bool:
     """Substring match that will not cut a word or number: 7.99 is not in 17.99 or 7.990."""
     # Forbid a letter, digit or decimal point right next to the match.
     pattern = re.escape(needle)
     if re.match(r"\w", needle[0]):
         pattern = r"(?<!\w)(?<!\d[.,])" + pattern
-    if re.match(r"\w", needle[-1]):
+    # Pages can run words together ("In StockSee more"), so a quote may end inside such a word.
+    if re.match(r"\w", needle[-1]) and not (joined and needle[-1].isalpha()):
         pattern += r"(?!\w)(?![.,]\d)"
     return re.search(pattern, haystack) is not None
 

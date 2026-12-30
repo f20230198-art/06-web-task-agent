@@ -108,7 +108,7 @@ async def test_judge_asks_for_a_verdict():
             return Verdict(reason="no", achieved=False)
 
     finish = FinishLine(success_looks_like="x", start_url=None, final_step_requested=False)
-    verdict = await judge(FakeLLM(), "t", finish, action(), [], view())
+    verdict = await judge(FakeLLM(), "t", finish, action(), [], view(), [])
     assert verdict.achieved is False
 
 
@@ -126,3 +126,24 @@ def test_page_text_cannot_pose_as_a_box_value():
     view = PageView(url="u", title="t", text="Paid", outline="- paragraph [ref=e2]: Paid")
     claim = dict.fromkeys(["ref", "text", "url", "question", "compared"])
     assert check_evidence(Action(reason="r", action="done", answer="ok", quote="Paid", **claim), view, [])
+
+
+def _claim(quote, answer="Fine"):
+    """A done claim with only a quote and an answer."""
+    empty = dict.fromkeys(["ref", "text", "url", "question", "compared"])
+    return Action(reason="r", action="done", answer=answer, quote=quote, **empty)
+
+
+def test_quote_may_run_into_other_words_but_not_other_numbers():
+    """Ads can glue text onto a word; numbers and word beginnings must still match exactly."""
+    view = PageView(url="u", title="t", outline="", text="Availability: In StockIn Stock Products unsuccessful login $7.990")
+    assert check_evidence(_claim("Availability: In Stock"), view, []) == []
+    assert check_evidence(_claim("successful login"), view, [])
+    assert check_evidence(_claim("$7.99"), view, [])
+
+
+def test_short_price_is_a_clear_quote():
+    """A price is proof even though it is short; a short word is not."""
+    view = PageView(url="u", title="t", outline="", text="Book £23.21 Sale")
+    assert check_evidence(_claim("£23.21"), view, []) == []
+    assert check_evidence(_claim("Sale"), view, [])

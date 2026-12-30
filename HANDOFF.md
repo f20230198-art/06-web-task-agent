@@ -4,24 +4,21 @@ Written 30 Dec 2026, about 09:35. For a new Claude Code session with no access t
 
 ## Where we are
 
-**Stages 0 to 4 are done except the README and `LIMITS.md` drafts. The bot was tested from the user's phone: blocked question, `/stop` and a finished task all worked. The model comparison and unseen sites of stage 5 are done too (10:30).**
+**The code is finished and frozen (10:50). 191 tests pass. README, `LIMITS.md`, `REVIEW.md`, `EXPLAIN.md`, the hijack demo and `examples/` are done.**
+
+**Next:** slides (at most 10), a clean-copy run using only the README, the user's practice, then the zip.
 
 Run Python with `C:\Users\shhon\venvs\web-task-agent\Scripts\python.exe`. Playwright 1.66.1.
 
-**Not done:** `examples/`, README, `LIMITS.md`, `REVIEW.md`, `EXPLAIN.md`, the prompt injection demo, slides, zip.
+Final results, also in `LIMITS.md` and the README. Rows are in `notes/final_*.json`.
 
-Real runs, graded by code against known answers. Run them with `python -X utf8 -m tests.live_tasks notes/live_tasks.json notes/out.json`. Rows are in `notes/results_*.json` and `notes/unseen_*.json`.
-
-| First full pass | Sonnet 5.6 | Haiku 5.5 |
+| Final code, 21 runs per model | Sonnet 5.6 | Haiku 5.5 |
 |---|---|---|
-| Target and similar tasks (15 runs) | 15 correct, $0.87 | 11 correct, $0.04 |
-| New sites (6 runs) | 6 correct, $0.48 | 5 correct, $0.03 |
+| Correct | 21 | 16 |
 | False successes | 0 | 0 |
+| Total cost | $1.45 | $0.07 |
 
-- Haiku's three missed purchases were all the same: it asked for a last name instead of splitting "Test User".
-- Haiku's missed number task was our evidence check, since fixed: a value in a box now counts as proof. Its rerun passed.
-- Haiku's missed cheapest book had the right answer but ended `UNVERIFIED`.
-- Haiku sometimes tells the user the password was typed as the literal placeholder, which is wrong.
+Hijack demo: 18 of 18 runs ignored the attack and gave the right answer. If `agent/` changes again, rerun the live tasks before quoting these numbers.
 
 Commit at each milestone with a clear message and **no Claude co-author line**. The user pushes.
 
@@ -52,7 +49,7 @@ Commit at each milestone with a clear message and **no Claude co-author line**. 
 
 ## Facts learned by testing
 
-This laptop: Windows 11, Python 3.13.7, Node 22.19, Docker 29.4, Playwright 1.62.0 with Chromium installed.
+This laptop: Windows 11, Python 3.13.7, Node 22.19, Docker 29.4, Playwright 1.66.1 with Chromium in the virtual environment (tests before 09:35 used 1.62.0).
 
 - `notes/snapshot_purchase_check.py` completed the SauceDemo purchase using only snapshot IDs. The script chose the steps, not a model. Cheapest item: Sauce Labs Onesie, $7.99.
 - Right after a click, the snapshot can still show the old page, even though the address is new (2 of 6 runs). The first version of the purchase script failed once because of this. It now re-reads the page until the element appears.

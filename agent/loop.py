@@ -11,13 +11,13 @@ import time
 from collections import Counter
 from urllib.parse import urlsplit
 
-from agent.browser import Browser
+from agent.browser import OUTLINE_LINE, REF, Browser
 from agent.config import Settings
 from agent.llm import LLM, LLMError
 from agent.models import Action, ActResult, FinishLine, Outcome, PageView, Result, Step, UserChannel
 from agent.prompts import finish_line_messages, plan_messages
 from agent.report import RunReport
-from agent.safety import SecretVault, SitePolicy, check_action, find_passwords, normalise_url
+from agent.safety import SecretVault, SitePolicy, check_action, normalise_url, passwords_in_reply
 from agent.verifier import check_evidence, judge
 
 log = logging.getLogger(__name__)
@@ -35,8 +35,8 @@ FINAL_WORDS = re.compile(
     r"\b(place (?:the |my |your )?order|order now|buy now|pay|purchase|finish|submit|send|confirm|delete|book now)\b",
     re.IGNORECASE,
 )
-# Short replies that are answers, not passwords.
-PLAIN_REPLIES = {"yes", "y", "ok", "okay", "sure", "no", "n"}
+# Button names that destroy something, which a task to order or send does not cover.
+DESTRUCTIVE = re.compile(r"\b(delete|deactivate|unsubscribe|close (?:my |your |the )?account)\b", re.IGNORECASE)
 # Replies that mean "I cannot help".
 NO_WORDS = re.compile(r"\s*(no|nope|stop|cancel|decline|i can'?t|cannot|don'?t have.*)\b[\s.!]*", re.IGNORECASE)
 
@@ -67,8 +67,11 @@ def label_of(view: PageView, ref: str | None) -> str:
     if not ref:
         return ""
     for line in view.outline.splitlines():
-        if f"[ref={ref}]" in line:
-            return re.sub(r"\s*\[[^\]]*\]", "", line).strip(" -:'")[:120]
+        # Only the real ID counts, not one that the page wrote inside a name.
+        match = OUTLINE_LINE.match(line)
+        found = match and REF.search(match["attrs"])
+        if found and found[1] == ref:
+            return (line[: match.start("attrs")] + line[match.end("attrs") :]).strip(" -:'")[:120]
     return ""
 
 
@@ -97,7 +100,8 @@ class TaskRun:
         self.notes: list[str] = []
         self.seen_text: list[str] = []
         self.declined_sites: set[str] = set()
-        self.final_step_approved = False
+        self.approved_steps: set[str] = set()
+        self.own_words: list[str] = []
         # Counters that stop the agent going round in circles.
         self.same_on_page: Counter = Counter()
         self.same_at_address: Counter = Counter()
@@ -226,14 +230,12 @@ class TaskRun:
 
     def _remember_reply(self, question: str, reply: str) -> None:
         """Store a reply, hide any password in it, and pass the rest to the model."""
+        hidden = passwords_in_reply(question, reply)
         self.vault.add_user_text(reply)
-        # A bare "Secret1" or "tom Secret1" does not say it is a password, but the question does.
-        words = reply.split()
-        plain_answer = words[-1].casefold().strip(".!") in PLAIN_REPLIES or NO_WORDS.fullmatch(reply)
-        hidden_already = bool(find_passwords(reply))
-        if "password" in question.casefold() and len(words) <= 2 and not plain_answer and not hidden_already:
-            self.vault.add_user_text(words[-1], is_password=True)
-        self.notes.append(f"You asked: {self.vault.mask(question)} The user replied: {self.vault.mask(reply)}")
+        for password in hidden:
+            self.vault.add_user_text(password, is_password=True)
+        # The question itself stays in the step log, because it may repeat page text.
+        self.notes.append(f"The user replied to your question: {self.vault.mask(reply)}")
 
     async def _approve_site(self, url_or_host: str) -> bool:
         """Ask once before visiting a site outside the task."""
@@ -345,7 +347,7 @@ class TaskRun:
 
     def _repeated(self, action: Action, view: PageView) -> str | None:
         """Count this action and say so if it keeps being repeated."""
-        what = (action.action, label_of(view, action.ref) or action.ref, action.text, action.url)
+        what = (action.action, label_of(view, action.ref) or action.ref, action.text, action.url, action.question)
         page = re.sub(r"\d", "", "".join(content_of(view)))
         self.same_on_page[(what, page)] += 1
         self.same_at_address[(what, view.url)] += 1
@@ -374,10 +376,11 @@ class TaskRun:
             return view
         label = label_of(view, action.ref)
         if self._needs_approval(action, label, view):
-            if not await self._approve(f"The next step is {label}. This may be final. Go ahead?"):
+            step = f"{action.action} {action.text or ''} {label}".replace("  ", " ").strip()
+            if not await self._approve(f"The next step is: {step}. This may be final. Go ahead?"):
                 await self._refuse(action, "the user did not allow this final step", view)
                 return view
-            self.final_step_approved = True
+            self.approved_steps.add(label)
 
         # Act, then read the page again to see what changed.
         started = time.monotonic()
@@ -389,9 +392,11 @@ class TaskRun:
         changed = content_of(new_view) != content_of(view)
         seconds = time.monotonic() - started - (self.waited - waited_before)
 
-        # Typed values do not show in the page text, so keep them as evidence too.
+        # Typed values do not show in the page text. The user's own values may serve as evidence,
+        # but the agent must not write its own proof.
         if result.value_now:
-            self.seen_text.append(result.value_now)
+            supplied = action.action != "fill" or self.vault.user_supplied(action.text or "")
+            (self.seen_text if supplied else self.own_words).append(result.value_now)
         useful = result.ok and (changed or action.action in ("fill", "scroll"))
         self.stuck = 0 if useful else self.stuck + 1
         await self._record(action, result.ok, changed, note, new_view, seconds)
@@ -399,19 +404,33 @@ class TaskRun:
 
     def _needs_approval(self, action: Action, label: str, view: PageView) -> bool:
         """Is this a final step, such as "Place order", that the task did not ask for?"""
-        if self.finish.final_step_requested or self.final_step_approved or action.action != "click":
+        pressing = action.action == "press" and action.text in ("Enter", "Space")
+        if (action.action != "click" and not pressing) or label in self.approved_steps:
+            return False
+        # Deleting needs approval unless the task itself uses that word.
+        destroys = DESTRUCTIVE.search(label)
+        if destroys:
+            return destroys[1].casefold() not in self.task.casefold()
+        if self.finish.final_step_requested:
             return False
         # A login form's own "Submit" button is not a final step.
         on_login_page = any(field.is_password for field in view.fields.values())
-        return not on_login_page and FINAL_WORDS.search(label) is not None
+        if on_login_page and re.search(r"\bsubmit\b", label, re.IGNORECASE):
+            return False
+        if FINAL_WORDS.search(label):
+            return True
+        # Enter in a box can press the form's button, so look for a final button on the page.
+        buttons = [line for line in view.outline.splitlines() if line.lstrip().startswith("- button")]
+        return pressing and not on_login_page and any(FINAL_WORDS.search(line) for line in buttons)
 
     async def _handle_dialog(self, action: Action, label: str, result: ActResult) -> ActResult:
         """The browser cancels pop-up questions. Repeat with "OK" only if that is allowed."""
         if not result.dialog or "?" not in result.dialog:
             return result
         # The task itself may already allow it, such as "Place order?" when it asks to order.
-        final_step = FINAL_WORDS.search(f"{label} {result.dialog}") is not None
-        allowed = final_step and (self.finish.final_step_requested or self.final_step_approved)
+        # The pop-up's own words must be about that step, so an unrelated question is still asked.
+        final_step = FINAL_WORDS.search(result.dialog) and not DESTRUCTIVE.search(result.dialog)
+        allowed = final_step and (self.finish.final_step_requested or label in self.approved_steps)
         if allowed or await self._approve(f'After {label or action.action}, the page asks: "{result.dialog}" Accept it?'):
             return await self.browser.act(action, accept_dialog=True)
         return result
@@ -447,10 +466,12 @@ class TaskRun:
             await self._refuse(action, why_not, view)
             return
         reply = await self._ask(action.question)
-        await self._record(action, reply is not None, False, "answered" if reply else "no reply", view)
+        if reply is not None:
+            self._remember_reply(action.question, reply)
+        note = f'the user replied: "{reply}"' if reply else "no reply"
+        await self._record(action, reply is not None, False, note, view)
         if reply is None:
             raise Stop(Outcome.BLOCKED, f"I needed an answer and got no reply: {action.question}")
-        self._remember_reply(action.question, reply)
         self.stuck = 0
 
     # --- deciding the result ---
@@ -460,10 +481,14 @@ class TaskRun:
         view = await self._look_at_page()
         why_not = check_action(action, view, self.vault, self.policy)
         problems = [why_not] if why_not else check_evidence(action, view, self.seen_text)
+        # A quote the agent typed itself proves nothing.
+        quote = " ".join((action.quote or "").split()).casefold()
+        if quote and any(quote in " ".join(words.split()).casefold() for words in self.own_words):
+            problems.append("The quote is something you typed yourself, not proof from the site.")
         # The judge is only asked once the cheap code check has passed.
         if not problems:
             verdict = await self._in_time(
-                judge(self.llm, self.task, self.finish, action, self.steps, view))
+                judge(self.llm, self.task, self.finish, action, self.steps, view, self.seen_text))
             if verdict.achieved:
                 await self._record(action, True, False, "accepted by the code check and the judge", view)
                 raise Stop(Outcome.SUCCESS, "Done, and both checks agree.", action)

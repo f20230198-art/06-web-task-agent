@@ -64,16 +64,16 @@ class LLM:
 # prompts.py: returns OpenAI-style message lists; no site names, no expected answers
 def finish_line_messages(task: str) -> list[dict]
 def plan_messages(task, finish: FinishLine, steps: list[Step], view: PageView, notes: list[str], png: bytes | None = None) -> list[dict]
-def judge_messages(task, finish, action: Action, steps, view) -> list[dict]
+def judge_messages(task, finish, action: Action, steps, view, visited_text) -> list[dict]
 
 # verifier.py
 def check_evidence(action: Action, view: PageView, visited_text: list[str]) -> list[str]   # problems; empty = passes
-async def judge(llm, task, finish, action, steps, view) -> Verdict
+async def judge(llm, task, finish, action, steps, view, visited_text) -> Verdict
 ```
 
 Rules:
 - Page text sits between clear untrusted-data markers that page text cannot forge.
-- The judge treats the answer as a claim to test and never sees `Action.reason`.
+- The judge treats the answer as a claim to test and never sees `Action.reason`. It sees the text of the pages visited, so it can check choices such as "cheapest".
 - Evidence uses `PageView.text`, never the outline, and ignores spacing.
 - Prompt inputs are already masked. The model writes `{{password}}` literally.
 

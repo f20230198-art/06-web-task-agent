@@ -371,3 +371,17 @@ def test_log_lines_hide_token_and_traceback():
         record = logging.LogRecord("x", logging.ERROR, "f", 1, f"url /bot{TOKEN}/", None, sys.exc_info())
     text = SafeFormatter(TOKEN).format(record)
     assert TOKEN not in text and "Traceback" not in text and "(ValueError)" in text
+
+
+async def test_rate_limit_does_not_lose_a_question():
+    """Telegram says slow down once; the question must still arrive and be answered."""
+    fake = FakeBot(error=RetryAfter(0))
+    channel = TelegramChannel(fake, 5, ask_timeout=5)
+    asking = asyncio.create_task(channel.ask("Allow it?", ["Approve", "Decline"]))
+    while not fake.calls:
+        await asyncio.sleep(0)
+    fake.error = None
+    while len(fake.calls) < 2:
+        await asyncio.sleep(0)
+    assert channel.answer("Approve")
+    assert await asking == "Approve"

@@ -126,6 +126,28 @@ def find_passwords(text: str) -> list[str]:
     return list(dict.fromkeys(value for _, value in sorted(found, key=lambda item: item[0])))
 
 
+# Questions whose reply is a password, and questions whose reply may include one.
+ASKS_PASSWORD = re.compile(r"\b(?:pass ?words?|pass ?codes?|passphrase|pin)\b", re.IGNORECASE)
+ASKS_LOGIN = re.compile(r"\b(?:credentials?|accounts?|log ?-?in|sign ?-?in|user ?names?)\b", re.IGNORECASE)
+# Short replies that are answers, not passwords.
+PLAIN_REPLIES = {"yes", "y", "ok", "okay", "sure", "no", "n", "nope", "stop", "cancel"}
+
+
+def passwords_in_reply(question: str, reply: str) -> list[str]:
+    """Passwords in a reply, using the question as a clue: "tom Zebra42" does not say which is which."""
+    found = find_passwords(reply)
+    asks_password = ASKS_PASSWORD.search(question) is not None
+    if found or not (asks_password or ASKS_LOGIN.search(question)):
+        return found
+    words = [word.strip("\"'`,.;:()") for word in reply.split()]
+    likely = [word for word in words if _looks_like_password(word) and re.search(r"[A-Za-z]", word)]
+    if likely or not asks_password:
+        return likely
+    # A bare "secret" or "tom secret" after a password question.
+    last = reply.split()[-1] if reply.split() else ""
+    return [last] if len(words) <= 2 and words[-1].casefold().strip("!") not in PLAIN_REPLIES else []
+
+
 def _variants(secret: str) -> set[str]:
     """The ways one value can be written in JSON or in an address."""
     return {secret, json.dumps(secret)[1:-1], quote(secret, safe=""), quote_plus(secret)}
@@ -165,7 +187,8 @@ class SecretVault:
             return self._secrets[text]
         # The user's own messages are masked even when the password is too short for the rule below.
         for message in self._user_texts:
-            if message and message in text:
+            # A reply that is only a password is handled below; here it would mangle other words.
+            if message and message.strip() not in self._secrets and message in text:
                 text = _replace(text, {message: self._mask_message(message)})
         # Long passwords: hide them wherever they appear, however written.
         long_ones = {
@@ -194,6 +217,10 @@ class SecretVault:
         """Put real passwords back. Call only just before typing."""
         values = {placeholder: secret for secret, placeholder in self._secrets.items()}
         return PLACEHOLDER.sub(lambda m: values.get(m[0], m[0]), text)
+
+    def long_secrets(self) -> list[str]:
+        """Passwords long enough to look for in a page, for hiding them in pictures."""
+        return [secret for secret in self._secrets if len(secret) >= MIN_GLOBAL_MASK]
 
     def is_secret(self, value: str) -> bool:
         """Is this exact value one of the passwords?"""

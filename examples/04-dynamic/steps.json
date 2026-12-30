@@ -1,0 +1,96 @@
+{
+  "task": "On https://the-internet.herokuapp.com/dynamic_loading/2 start the load, wait for the content to appear and return the revealed text.",
+  "result": {
+    "outcome": "SUCCESS",
+    "summary": "Done, and both checks agree.",
+    "answer": "Hello World!",
+    "evidence": "Hello World!",
+    "steps": 4,
+    "seconds": 18.4,
+    "cost_usd": 0.025117999999999998,
+    "model": "anthropic/claude-sonnet-5.6",
+    "report_dir": "20261230-104557-on-https-the-internet-herokuapp-com-dyna"
+  },
+  "steps": [
+    {
+      "number": 1,
+      "action": {
+        "reason": "Open the website",
+        "action": "goto",
+        "ref": null,
+        "text": null,
+        "url": "https://the-internet.herokuapp.com/dynamic_loading/2",
+        "question": null,
+        "answer": null,
+        "quote": null,
+        "compared": null
+      },
+      "ok": true,
+      "changed": true,
+      "note": "",
+      "url": "https://the-internet.herokuapp.com/dynamic_loading/2",
+      "screenshot": "step-01.png",
+      "seconds": 0.0
+    },
+    {
+      "number": 2,
+      "action": {
+        "reason": "Click the Start button to begin loading.",
+        "action": "click",
+        "ref": "e12",
+        "text": null,
+        "url": null,
+        "question": null,
+        "answer": null,
+        "quote": null,
+        "compared": null
+      },
+      "ok": true,
+      "changed": true,
+      "note": "button \"Start\"",
+      "url": "https://the-internet.herokuapp.com/dynamic_loading/2",
+      "screenshot": "step-02.png",
+      "seconds": 0.6
+    },
+    {
+      "number": 3,
+      "action": {
+        "reason": "The page still shows Loading..., so wait for the content to render.",
+        "action": "wait",
+        "ref": null,
+        "text": null,
+        "url": null,
+        "question": null,
+        "answer": null,
+        "quote": null,
+        "compared": null
+      },
+      "ok": true,
+      "changed": true,
+      "note": "the page changed",
+      "url": "https://the-internet.herokuapp.com/dynamic_loading/2",
+      "screenshot": "step-03.png",
+      "seconds": 3.7
+    },
+    {
+      "number": 4,
+      "action": {
+        "reason": "Loading has finished and the revealed text is visible below the headings.",
+        "action": "done",
+        "ref": null,
+        "text": null,
+        "url": null,
+        "question": null,
+        "answer": "Hello World!",
+        "quote": "Hello World!",
+        "compared": null
+      },
+      "ok": true,
+      "changed": false,
+      "note": "accepted by the code check and the judge",
+      "url": "https://the-internet.herokuapp.com/dynamic_loading/2",
+      "screenshot": "step-04.png",
+      "seconds": 0.0
+    }
+  ]
+}

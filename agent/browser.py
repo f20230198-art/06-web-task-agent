@@ -364,6 +364,9 @@ class Browser:
         try:
             await self._tidy()  # never photograph a site that is not allowed
             covered = [frame.locator(PASSWORD_CSS) for frame in self.page.frames]
+            # Some pages print the password as plain text, so cover that too.
+            covered += [frame.get_by_text(secret) for frame in self.page.frames
+                        for secret in self.vault.long_secrets()]
             return await self.page.screenshot(type="png", mask=covered, timeout=10000)
         except BROWSER_ERRORS:
             return b""

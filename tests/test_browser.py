@@ -339,3 +339,15 @@ async def test_navigation_while_reading(open_page):
     await browser.page.evaluate("setTimeout(() => location.href = 'stale.html', 100)")
     view = await browser.perceive()
     assert view.url.endswith("/stale.html") and "Vanish" in view.outline
+
+
+async def test_printed_password_is_covered_in_pictures(site):
+    """A page that prints the user's password gives a different picture once it is covered."""
+    async def picture(vault):
+        async with Browser(vault, SitePolicy(site)) as browser:
+            await browser.act(do("goto", url=f"{site}/login.html"))
+            return await browser.screenshot()
+
+    plain = await picture(SecretVault())
+    covered = await picture(SecretVault("log in with tom / page_sauce"))
+    assert plain and covered and plain != covered

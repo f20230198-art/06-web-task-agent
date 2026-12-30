@@ -293,3 +293,23 @@ async def test_stop_closes_the_browser_and_saves_a_report(site, settings, monkey
 
 def test_every_action_field_is_filled_by_make_action():
     assert set(make_action("wait", "x").model_dump()) == set(Action.model_fields)
+
+
+async def test_judge_does_not_see_earlier_rejected_claims(site, settings):
+    """A first "done" with a poor quote must not count against a good second one."""
+    url = f"{site}/captcha.html"
+    model = FakeModel(url, step("done", answer="Seen", quote="Check"),
+                      step("done", answer="Seen", quote="Please complete the CAPTCHA"))
+    result = await run_task(f"Read {url}", FakeUser(), settings, model)
+    assert result.outcome is Outcome.SUCCESS
+    assert "not accepted" in model.sent[2] and "not accepted" not in model.sent[3]
+
+
+async def test_judge_sees_the_pages_visited(site, settings):
+    """The judge needs earlier pages to check choices made along the way."""
+    url = f"{site}/steps.html"
+    model = FakeModel(url, step("fill", ("textbox", "Name"), text="Asha"), step("click", ("button", "Next")),
+                      step("done", answer="Colours seen", quote="Colour Red Blue"))
+    await run_task(f"Look at {url} for Asha", FakeUser(), settings, model)
+    visited = model.sent[-1].split("TEXT OF PAGES VISITED")[1].split("FINAL PAGE")[0]
+    assert "Name" in visited and "Colour" in visited

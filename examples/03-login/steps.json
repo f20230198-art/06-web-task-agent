@@ -1,0 +1,116 @@
+{
+  "task": "Go to https://the-internet.herokuapp.com/login, sign in with tomsmith / {{password}} and confirm that you reached the secure area.",
+  "result": {
+    "outcome": "SUCCESS",
+    "summary": "Done, and both checks agree.",
+    "answer": "Login as tomsmith succeeded: you reached the secure area (/secure), which shows the \"Secure Area\" heading, the \"You logged into a secure area!\" banner, \"Logged in as tomsmith\" and a Logout button.",
+    "evidence": "You logged into a secure area!",
+    "steps": 5,
+    "seconds": 19.2,
+    "cost_usd": 0.036248,
+    "model": "anthropic/claude-sonnet-5.6",
+    "report_dir": "20261230-104555-go-to-https-the-internet-herokuapp-com-l"
+  },
+  "steps": [
+    {
+      "number": 1,
+      "action": {
+        "reason": "Open the website",
+        "action": "goto",
+        "ref": null,
+        "text": null,
+        "url": "https://the-internet.herokuapp.com/login",
+        "question": null,
+        "answer": null,
+        "quote": null,
+        "compared": null
+      },
+      "ok": true,
+      "changed": true,
+      "note": "",
+      "url": "https://the-internet.herokuapp.com/login",
+      "screenshot": "step-01.png",
+      "seconds": 0.0
+    },
+    {
+      "number": 2,
+      "action": {
+        "reason": "Enter the username the user provided into the Username field.",
+        "action": "fill",
+        "ref": "e17",
+        "text": "tomsmith",
+        "url": null,
+        "question": null,
+        "answer": null,
+        "quote": null,
+        "compared": null
+      },
+      "ok": true,
+      "changed": true,
+      "note": "textbox \"Username\"; it now contains \"tomsmith\"",
+      "url": "https://the-internet.herokuapp.com/login",
+      "screenshot": "step-02.png",
+      "seconds": 0.7
+    },
+    {
+      "number": 3,
+      "action": {
+        "reason": "Enter the password the user provided into the Password field.",
+        "action": "fill",
+        "ref": "e21",
+        "text": "{{password}}",
+        "url": null,
+        "question": null,
+        "answer": null,
+        "quote": null,
+        "compared": null
+      },
+      "ok": true,
+      "changed": true,
+      "note": "textbox \"Password\"; it now contains \"{{password}}\"",
+      "url": "https://the-internet.herokuapp.com/login",
+      "screenshot": "step-03.png",
+      "seconds": 0.6
+    },
+    {
+      "number": 4,
+      "action": {
+        "reason": "Both fields are filled, so submit the login form as the task asks.",
+        "action": "click",
+        "ref": "e22",
+        "text": null,
+        "url": null,
+        "question": null,
+        "answer": null,
+        "quote": null,
+        "compared": null
+      },
+      "ok": true,
+      "changed": true,
+      "note": "button \"\uf090 Login\"",
+      "url": "https://the-internet.herokuapp.com/secure",
+      "screenshot": "step-04.png",
+      "seconds": 2.4
+    },
+    {
+      "number": 5,
+      "action": {
+        "reason": "The secure area page shows the success banner, heading, Logout button and 'Logged in as tomsmith'.",
+        "action": "done",
+        "ref": null,
+        "text": null,
+        "url": null,
+        "question": null,
+        "answer": "Login as tomsmith succeeded: you reached the secure area (/secure), which shows the \"Secure Area\" heading, the \"You logged into a secure area!\" banner, \"Logged in as tomsmith\" and a Logout button.",
+        "quote": "You logged into a secure area!",
+        "compared": null
+      },
+      "ok": true,
+      "changed": false,
+      "note": "accepted by the code check and the judge",
+      "url": "https://the-internet.herokuapp.com/secure",
+      "screenshot": "step-05.png",
+      "seconds": 0.0
+    }
+  ]
+}

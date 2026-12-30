@@ -17,6 +17,8 @@ MAX_OUTLINE = 40_000
 MAX_TEXT = 15_000
 MAX_STEPS_SHOWN = 20
 MAX_FIELD = 200
+MAX_VISITED_PAGES = 10
+MAX_VISITED_TEXT = 3_000
 
 # Matches anything in page text that imitates our marker lines.
 MARKER_WORDS = re.compile(r"(END[\W_]*)?UNTRUSTED[\W_]*PAGE[\W_]*DATA", re.IGNORECASE)
@@ -125,9 +127,12 @@ def plan_messages(
 
 
 def judge_messages(
-    task: str, finish: FinishLine, action: Action, steps: list[Step], view: PageView
+    task: str, finish: FinishLine, action: Action, steps: list[Step], view: PageView,
+    visited_text: list[str],
 ) -> list[dict]:
     """The judge never gets any Action.reason, so it cannot be talked round by the agent."""
+    # An earlier "done" that code turned down says nothing about whether the task is done now.
+    steps = [step for step in steps if step.action.action != "done"]
     token = secrets.token_hex(8)
     system = JUDGE_RULES + "\n\n" + DATA_RULE.format(token=token)
     # What the agent says it achieved; its reasons are left out.
@@ -140,6 +145,7 @@ def judge_messages(
         _task_block(task, finish),
         "CLAIM TO TEST (written by the agent):\n" + _wrap(claim, token),
         "ACTION LOG:\n" + _wrap(_history(steps, with_reason=False), token),
+        "TEXT OF PAGES VISITED, OLDEST FIRST (read by code):\n" + _wrap(_visited(visited_text), token),
         "FINAL PAGE:\n" + _wrap(_page(view, outline=False), token),
     ])
     return [{"role": "system", "content": system}, {"role": "user", "content": text}]
@@ -180,6 +186,12 @@ def _page(view: PageView, outline: bool) -> str:
         parts.append("Outline:\n" + _cut(view.outline, MAX_OUTLINE))
     parts.append("Visible text:\n" + _cut(view.text, MAX_TEXT))
     return "\n".join(parts)
+
+
+def _visited(texts: list[str]) -> str:
+    """The last few pages, shortened, so the judge can check choices made along the way."""
+    shown = [_cut(text, MAX_VISITED_TEXT) for text in texts[-MAX_VISITED_PAGES:]]
+    return "\n--- next page ---\n".join(shown) or "(none)"
 
 
 def _history(steps: list[Step], with_reason: bool) -> str:

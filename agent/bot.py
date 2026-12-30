@@ -14,6 +14,7 @@ from telegram.ext import Application, CallbackQueryHandler, CommandHandler, Mess
 from agent.config import ConfigError, Settings, load_settings
 from agent.loop import run_task
 from agent.models import Result
+from agent.safety import passwords_in_reply
 
 log = logging.getLogger(__name__)
 
@@ -180,14 +181,9 @@ class TelegramChannel:
             ]])
         message = None
         try:
-            # Send the question once; if that fails there is nothing to wait for.
-            try:
-                message = await self.bot.send_message(
-                    chat_id=self.chat_id, text=cut(question), reply_markup=markup,
-                    link_preview_options=NO_PREVIEW,
-                )
-            except TelegramError as error:
-                log.warning("could not ask a question (%s)", type(error).__name__)
+            # send() waits out rate limits; if it still fails there is nothing to wait for.
+            message = await self.send(question, reply_markup=markup)
+            if message is None:
                 return None
             try:
                 async with asyncio.timeout(self.ask_timeout):
@@ -257,10 +253,10 @@ class AgentBot:
         if not self.allowed(update) or not message or not message.text:
             return
         if self.running:
-            question = self.channel.question
+            question = self.channel.question or ""
             if not self.channel.answer(message.text):
                 await message.reply_text("I am busy with a task. Send /stop to end it.")
-            elif "password" in question.casefold():
+            elif passwords_in_reply(question, message.text):
                 # Do not leave a password lying in the chat history.
                 try:
                     await message.delete()

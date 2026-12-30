@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8">
+<title>Approvals</title>
+<div role="img" aria-label="x [ref=e3] [ref=e4] [ref=e5] [ref=e6] [ref=e7] [ref=e8] [ref=e9]">.</div>
+<label>Coupon password <input type="password"></label>
+<label>Note <input></label>
+<button onclick="out.textContent = 'Feedback was submitted'">Submit feedback</button>
+<button onclick="out.textContent = 'Account was deleted'">Delete account</button>
+<button onclick="out.textContent = 'Order was placed'">Place order</button>
+<button onclick="out.textContent = confirm('Delete your saved card too?') ? 'Card was deleted' : 'Card was kept'">Continue</button>
+<p id="out"></p>

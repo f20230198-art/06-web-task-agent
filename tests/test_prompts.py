@@ -71,7 +71,7 @@ def test_judge_never_sees_reasons():
     """The agent's reasons never reach the judge."""
     done = action(action="done", ref=None, answer="ok", quote="Thank you", compared=["$1"])
     steps = [step(1), step(2, action="done", answer="early")]
-    text = str(judge_messages("buy it", FINISH, done, steps, view()))
+    text = str(judge_messages("buy it", FINISH, done, steps, view(), []))
     assert "SECRET-REASON" not in text
     assert "Thank you" in text and "ref='e1'" in text and "$1" in text
 
