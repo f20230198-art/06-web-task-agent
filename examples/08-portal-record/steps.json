@@ -3,13 +3,13 @@
   "result": {
     "outcome": "SUCCESS",
     "summary": "Done, and both checks agree.",
-    "answer": "For the username Admin, the User Role is Admin and the Status is Enabled.",
-    "evidence": "Admin\nAdmin\nmanda user\nEnabled",
-    "steps": 7,
-    "seconds": 31.9,
-    "cost_usd": 0.0354782,
+    "answer": "In the System Users table, the username Admin has User Role: Admin and Status: Enabled.",
+    "evidence": "Admin\nAdmin\nJohn Doe\nEnabled",
+    "steps": 10,
+    "seconds": 42.6,
+    "cost_usd": 0.05989610000000001,
     "model": "anthropic/claude-sonnet-5.6, google/gemini-4-hydrogen (judge)",
-    "report_dir": "20261230-120345-go-to-https-opensource-demo-orangehrmliv"
+    "report_dir": "20261230-125300-go-to-https-opensource-demo-orangehrmliv"
   },
   "steps": [
     {
@@ -35,9 +35,29 @@
     {
       "number": 2,
       "action": {
-        "reason": "Enter the username given by the user.",
+        "reason": "The login page has not rendered yet.",
+        "action": "wait",
+        "ref": null,
+        "text": null,
+        "url": null,
+        "question": null,
+        "answer": null,
+        "quote": null,
+        "compared": null
+      },
+      "ok": true,
+      "changed": true,
+      "note": "the page changed",
+      "url": "https://opensource-demo.orangehrmlive.com/web/index.php/auth/login",
+      "screenshot": "step-02.png",
+      "seconds": 0.6
+    },
+    {
+      "number": 3,
+      "action": {
+        "reason": "Enter the username the user gave.",
         "action": "fill",
-        "ref": "e22",
+        "ref": "e23",
         "text": "Admin",
         "url": null,
         "question": null,
@@ -49,15 +69,15 @@
       "changed": true,
       "note": "textbox \"Username\"; it now contains \"Admin\"",
       "url": "https://opensource-demo.orangehrmlive.com/web/index.php/auth/login",
-      "screenshot": "step-02.png",
+      "screenshot": "step-03.png",
       "seconds": 0.4
     },
     {
-      "number": 3,
+      "number": 4,
       "action": {
         "reason": "Enter the password placeholder.",
         "action": "fill",
-        "ref": "e29",
+        "ref": "e30",
         "text": "{{password}}",
         "url": null,
         "question": null,
@@ -73,11 +93,11 @@
       "seconds": 0.4
     },
     {
-      "number": 4,
+      "number": 5,
       "action": {
         "reason": "Submit the login form.",
         "action": "click",
-        "ref": "e31",
+        "ref": "e32",
         "text": null,
         "url": null,
         "question": null,
@@ -89,13 +109,33 @@
       "changed": true,
       "note": "button \"Login\"",
       "url": "https://opensource-demo.orangehrmlive.com/web/index.php/dashboard/index",
-      "screenshot": "step-04.png",
-      "seconds": 4.5
+      "screenshot": "step-05.png",
+      "seconds": 6.5
     },
     {
-      "number": 5,
+      "number": 6,
       "action": {
-        "reason": "Logged in; open the Admin section to view the users table.",
+        "reason": "The dashboard has not rendered yet after login.",
+        "action": "wait",
+        "ref": null,
+        "text": null,
+        "url": null,
+        "question": null,
+        "answer": null,
+        "quote": null,
+        "compared": null
+      },
+      "ok": true,
+      "changed": true,
+      "note": "the page changed",
+      "url": "https://opensource-demo.orangehrmlive.com/web/index.php/dashboard/index",
+      "screenshot": "step-06.png",
+      "seconds": 0.7
+    },
+    {
+      "number": 7,
+      "action": {
+        "reason": "Login succeeded, so open the Admin section from the sidebar.",
         "action": "click",
         "ref": "f1e21",
         "text": null,
@@ -109,13 +149,13 @@
       "changed": true,
       "note": "link \"Admin\"",
       "url": "https://opensource-demo.orangehrmlive.com/web/index.php/admin/viewSystemUsers",
-      "screenshot": "step-05.png",
-      "seconds": 2.6
+      "screenshot": "step-07.png",
+      "seconds": 5.2
     },
     {
-      "number": 6,
+      "number": 8,
       "action": {
-        "reason": "The users table has no rows yet, so wait for it to load.",
+        "reason": "The Admin page has not rendered yet.",
         "action": "wait",
         "ref": null,
         "text": null,
@@ -129,27 +169,47 @@
       "changed": true,
       "note": "the page changed",
       "url": "https://opensource-demo.orangehrmlive.com/web/index.php/admin/viewSystemUsers",
-      "screenshot": "step-06.png",
+      "screenshot": "step-08.png",
+      "seconds": 0.6
+    },
+    {
+      "number": 9,
+      "action": {
+        "reason": "The users table has not loaded its rows yet.",
+        "action": "wait",
+        "ref": null,
+        "text": null,
+        "url": null,
+        "question": null,
+        "answer": null,
+        "quote": null,
+        "compared": null
+      },
+      "ok": true,
+      "changed": true,
+      "note": "the page changed",
+      "url": "https://opensource-demo.orangehrmlive.com/web/index.php/admin/viewSystemUsers",
+      "screenshot": "step-09.png",
       "seconds": 0.7
     },
     {
-      "number": 7,
+      "number": 10,
       "action": {
-        "reason": "The users table shows the Admin row with its role and status.",
+        "reason": "The users table shows the row for username Admin with its role and status.",
         "action": "done",
         "ref": null,
         "text": null,
         "url": null,
         "question": null,
-        "answer": "For the username Admin, the User Role is Admin and the Status is Enabled.",
-        "quote": "Admin\nAdmin\nmanda user\nEnabled",
+        "answer": "In the System Users table, the username Admin has User Role: Admin and Status: Enabled.",
+        "quote": "Admin\nAdmin\nJohn Doe\nEnabled",
         "compared": null
       },
       "ok": true,
       "changed": false,
       "note": "accepted by the code check and the judge",
       "url": "https://opensource-demo.orangehrmlive.com/web/index.php/admin/viewSystemUsers",
-      "screenshot": "step-07.png",
+      "screenshot": "step-10.png",
       "seconds": 0.0
     }
   ]

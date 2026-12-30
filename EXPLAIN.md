@@ -56,7 +56,7 @@ bot.py / cli.py -> loop.py -> browser.py -> website
 
 # One real task, step by step
 
-A real run of the `balanced` setup on a practice shop: log in, buy the cheapest product, finish the checkout. It ended `SUCCESS` in 13 steps, 36 seconds and $0.07.
+A real run of the `balanced` setup on a practice shop: log in, buy the cheapest product, finish the checkout. It ended `SUCCESS` in 13 steps, 31 seconds and $0.08.
 
 | What happened | Which code did it |
 |---|---|
@@ -97,6 +97,7 @@ A real run of the `balanced` setup on a practice shop: log in, buy the cheapest 
 
 **Idea:** the Telegram front desk. It must keep listening while a task is working.
 **How:** only listed users in private chats are answered. A task runs in the background, so `/stop` and your replies still arrive. A question waits on a **future**, an empty box that your reply fills. A question from the model also shows which site it was asked on, because a password in your reply will be used there. Buttons carry a random question ID, so old ones do nothing. One progress message is edited at most every 2 seconds. Telegram errors are logged, not allowed to stop the task, and the token is blanked in logs.
+A plain greeting gets the help text, because it is not a task and must not end in `SUCCESS`.
 **Recall:** what would go wrong if the bot simply waited for the task to finish before reading the next message?
 
 ## loop.py
@@ -173,10 +174,10 @@ So quality was equal, text was a little faster, and **text was not cheaper overa
 I chose text because the rest of the design needs it. Each element has an ID, so code can check an action before it happens. The proof is a quote that code can look for on the page. Passwords can be removed from text before the model sees it. The outline also covers the page below the visible part. A screenshot is still available through `look`. These were single steps on simple pages, so this says nothing about long tasks or about canvas pages, where vision should win.
 
 **Why these models?**
-I measured them on the same 21 runs. `balanced` (Sonnet 5.6 plans): 21 correct, $0.0336 and 20.8 s on average, 0 false successes. `economy` (Haiku 5.5 plans, Sonnet takes over): 21 correct, $0.0153 and 22.3 s, 0 false successes. Older code with Haiku alone got 16. The judge is Gemini, from another company, so it is less likely to repeat the planner's mistake. `balanced` is the default because a strong planner stalls less. The sample is small, and these tasks were also used while building.
+I measured them on the same 21 runs. `balanced` (Sonnet 5.6 plans): 21 correct, $0.0362 and 19.2 s on average, 0 false successes. `economy` (Haiku 5.5 plans, Sonnet takes over): 21 correct, $0.0145 and 22.2 s, 0 false successes. Older code with Haiku alone got 16. The judge is Gemini, from another company, so it is less likely to repeat the planner's mistake. `balanced` is the default because a strong planner stalls less. The sample is small, and these tasks were also used while building.
 
 **How did you make it cheaper?**
-Several actions per call for one form, a shorter page outline, and a cheap-first setup. The average went from $0.0688 and 23.0 s per task (Sonnet, one action per call, older code) to $0.0336 and 20.8 s on the final `balanced` setup. Several things changed at once, so I cannot say how much each one saved.
+Several actions per call for one form, a shorter page outline, and a cheap-first setup. The average went from $0.0688 and 23.0 s per task (Sonnet, one action per call, older code) to $0.0362 and 19.2 s on the final `balanced` setup. Several things changed at once, so I cannot say how much each one saved.
 
 **How does it know it succeeded?**
 A quote and numbers checked by code (never a quote the agent typed itself), then a separate judge. This lowers the risk of a false success. It does not remove it.

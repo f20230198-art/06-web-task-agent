@@ -8,8 +8,8 @@ Real runs on 30 Dec 2026 on the final code, graded by code against known answers
 |---|---|---|
 | Correct | 21 of 21 | 21 of 21 |
 | False successes | 0 | 0 |
-| Average cost per task | $0.0336 | $0.0153 |
-| Average time per task | 20.8 s | 22.3 s |
+| Average cost per task | $0.0362 | $0.0145 |
+| Average time per task | 19.2 s | 22.2 s |
 
 For comparison, older code on the same tasks:
 
@@ -21,6 +21,7 @@ For comparison, older code on the same tasks:
 - These 21 were also used while building, to find and fix problems, so they are no longer unseen.
 - **New sites:** five tasks on pages the agent had never been tried on (a shop, a country list, an order form, Wikipedia, a CAPTCHA page) were all correct on the first try with `balanced`, and again after the last change.
 - **Changing pages:** `tests/changing_shop.py` is a local shop whose layout, order, button words and element names change on every load, behind three kinds of cookie banner and a pop-up. `balanced`: 18 of 18. `economy`: 18 of 18.
+- **From a phone:** about 20 tasks sent through Telegram on 30 Dec all ended with a right or honest result. They showed that "hello" was reported as `SUCCESS`, that a CAPTCHA form was once sent unsolved, and that a "yes" to a suggested username was not enough. All three are fixed (`tests/test_phone_findings.py`).
 - That shop found a real fault: before the fix, `economy` got 6 of 9 and `balanced` 8 of 9, and both once put an item in the basket twice and still reported `SUCCESS`. Now code warns, then asks you, before the same button is pressed again for the same item or its result page is reopened.
 - Haiku alone failed mostly by stopping to ask for something it could have worked out, such as splitting "Test User" into two names.
 

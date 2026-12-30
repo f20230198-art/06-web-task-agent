@@ -2,11 +2,11 @@
 
 Done, and both checks agree.
 
-- **Answer:** The login worked. The page is headed "Logged In Successfully", says "Congratulations student. You successfully logged in!" and shows a "Log out" link.
+- **Answer:** The login worked. The page shows the heading "Logged In Successfully", the message "Congratulations student. You successfully logged in!" and a "Log out" link.
 - **Evidence:** Congratulations student. You successfully logged in!
 - **Steps:** 5
-- **Time:** 16.8 s
-- **Cost:** $0.0257
+- **Time:** 15.4 s
+- **Cost:** $0.0259
 - **Model:** anthropic/claude-sonnet-5.6, google/gemini-4-hydrogen (judge)
 
 ## Task
@@ -21,4 +21,4 @@ Go to https://practicetestautomation.com/practice-test-login/ and log in with st
 | 2 | fill | e39 student | Enter the given username. | yes | yes | textbox "Username"; it now contains "student" | [view](step-02.png) |
 | 3 | fill | e41 {{password}} | Enter the password placeholder. | yes | no | textbox "Password"; it now contains "{{password}}" |  |
 | 4 | click | e42 | Both fields are filled, so submit the login form. | yes | yes | button "Submit" | [view](step-04.png) |
-| 5 | done | The login worked. The page is headed "Logged In Successfully", says "Congratulations student. You successfully logged in!" and shows a "Log out" link. | The logged-in page shows the success message and Log out link. | yes | no | accepted by the code check and the judge | [view](step-05.png) |
+| 5 | done | The login worked. The page shows the heading "Logged In Successfully", the message "Congratulations student. You successfully logged in!" and a "Log out" link. | The success page is shown, so report the result. | yes | no | accepted by the code check and the judge | [view](step-05.png) |

@@ -3,13 +3,13 @@
   "result": {
     "outcome": "SUCCESS",
     "summary": "Done, and both checks agree.",
-    "answer": "The Number box on the Inputs page accepted the value: reading the field back shows 4271.",
+    "answer": "Confirmed: the number box on the Inputs page took the value. Reading it back, it contains 4271.",
     "evidence": "4271",
     "steps": 3,
-    "seconds": 15.8,
-    "cost_usd": 0.0119586,
+    "seconds": 11.4,
+    "cost_usd": 0.017706799999999998,
     "model": "anthropic/claude-sonnet-5.6, google/gemini-4-hydrogen (judge)",
-    "report_dir": "20261230-120332-on-https-the-internet-herokuapp-com-inpu"
+    "report_dir": "20261230-125245-on-https-the-internet-herokuapp-com-inpu"
   },
   "steps": [
     {
@@ -35,7 +35,7 @@
     {
       "number": 2,
       "action": {
-        "reason": "Type the number into the Number box.",
+        "reason": "Type the requested number into the Number box.",
         "action": "fill",
         "ref": "e13",
         "text": "4271",
@@ -55,13 +55,13 @@
     {
       "number": 3,
       "action": {
-        "reason": "The number box reads back 4271, so the task is complete.",
+        "reason": "The outline shows the Number box contains 4271.",
         "action": "done",
         "ref": null,
         "text": null,
         "url": null,
         "question": null,
-        "answer": "The Number box on the Inputs page accepted the value: reading the field back shows 4271.",
+        "answer": "Confirmed: the number box on the Inputs page took the value. Reading it back, it contains 4271.",
         "quote": "4271",
         "compared": null
       },

@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import logging
+import re
 import secrets
 import sys
 
@@ -29,6 +30,12 @@ HELP = (
     "Example: On https://books.toscrape.com find the price of the book 'Sharp Objects'.\n"
     "Send /stop to end a running task."
 )
+
+
+# Messages that are not a task. They get the help text, which costs nothing.
+GREETING = re.compile(
+    r"\W*(hi|hello|hey|hii+|yo|test|testing|thanks|thank you|ok|okay|yes|no|help|start|good (morning|afternoon|evening))"
+    r"( (there|bot))?\W*", re.IGNORECASE)
 
 
 def cut(text: str, limit: int = MAX_TEXT) -> str:
@@ -262,6 +269,10 @@ class AgentBot:
                     await message.delete()
                 except TelegramError:
                     pass
+            return
+        # A greeting is not a task.
+        if GREETING.fullmatch(message.text):
+            await message.reply_text(HELP, link_preview_options=NO_PREVIEW)
             return
         # Run the task in the background, so /stop and replies can still arrive.
         self.channel = TelegramChannel(

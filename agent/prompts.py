@@ -70,8 +70,13 @@ Rules:
 - Never use a username or password the user did not give, even if the page lists some.
   Where the task shows a placeholder such as {{{{password}}}}, type it exactly like that.
   The real password is put in as it is typed, so if a login fails, the placeholder is not the cause.
-- Never guess missing information. Use ask_user.
+- Never guess missing information. Use ask_user. When you need the user to agree to a value, put it in
+  double quotes in the question, but never write a password in a question, even one shown on the page.
+  A question for the user is never an answer for done.
+- If the task asks for nothing to be done, such as a greeting, use ask_user to find out what they want.
 - A CAPTCHA, a locked account or a similar wall means blocked. Quote the message that shows it.
+  If a form has a CAPTCHA such as "I'm not a robot", do not send it unsolved: that never gets through.
+  Being told "verify that you are not a robot" is blocked, not done.
 - If an action changed nothing, do not repeat it. Try something else.
 - If the page says it is loading, use wait.
 - Never reopen or reload an address that adds, orders or sends something. It can happen twice.
@@ -95,6 +100,8 @@ values, or values that may have been left out of the comparison.
 Values typed into boxes are not in the visible text. "it now contains" in the action log was read
 back from the page by code, so it is reliable.
 A placeholder such as {{password}} is normal: code types the real password in its place.
+If the task asks for nothing, or the answer asks the user a question, achieved is false.
+A form turned away by a CAPTCHA was not submitted, so achieved is false.
 An honest report that something failed is not an achieved task. If the login was refused or a part could
 not be done, achieved is false, unless the task itself asked what happens in that case.
 Set achieved to true only if the evidence shows the whole task was done. If in doubt, false.

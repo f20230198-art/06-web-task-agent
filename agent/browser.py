@@ -149,6 +149,11 @@ def _explain(error: Exception) -> str:
         "did not find some options": "there is no option with that label",
         "not a <select>": "this is not a drop-down list; click it instead",
         "is not an <input>": "text cannot be typed into this element",
+        "ERR_NAME_NOT_RESOLVED": "there is no website at this address; check the spelling",
+        "ERR_INTERNET_DISCONNECTED": "this computer is not online",
+        "ERR_CONNECTION_REFUSED": "the website refused the connection",
+        "ERR_CERT": "the website's security certificate is not valid",
+        "TIMED_OUT": "the website did not answer in time",
         "Timeout": "the action timed out",
     }
     for sign, reason in reasons.items():

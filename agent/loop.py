@@ -18,7 +18,14 @@ from agent.memory import Memory, does_something
 from agent.models import Action, ActResult, FinishLine, Outcome, PageView, Plan, Result, Step, UserChannel
 from agent.prompts import finish_line_messages, plan_messages
 from agent.report import RunReport
-from agent.safety import SecretVault, SitePolicy, check_action, normalise_url, passwords_in_reply
+from agent.safety import (
+    SecretVault,
+    SitePolicy,
+    check_action,
+    find_passwords,
+    normalise_url,
+    passwords_in_reply,
+)
 from agent.verifier import check_choice, check_evidence, choice_facts, judge
 
 log = logging.getLogger(__name__)
@@ -43,6 +50,8 @@ FINAL_WORDS = re.compile(
 # Button names that destroy something, which a task to order or send does not cover.
 DESTRUCTIVE = re.compile(r"\b(delete|deactivate|unsubscribe|close (?:my |your |the )?account)\b", re.IGNORECASE)
 # Replies that mean "I cannot help".
+YES_WORDS = re.compile(r"\s*(yes|yeah|yep|y|ok|okay|sure|approve|go ahead|please do)[\s.!]*", re.IGNORECASE)
+QUOTED = re.compile(r"[\"\u201c]([^\"\u201c\u201d\n]{1,100})[\"\u201d]")
 NO_WORDS = re.compile(r"\s*(no|nope|stop|cancel|decline|i can'?t|cannot|don'?t have.*)\b[\s.!]*", re.IGNORECASE)
 
 
@@ -243,7 +252,9 @@ class TaskRun:
         except Exception:  # noqa: BLE001
             log.warning("could not ask the user")
             reply = None
-        self.waited += time.monotonic() - asked_at
+        finally:
+            # Also when the user stops the task instead of answering.
+            self.waited += time.monotonic() - asked_at
         return reply.strip() if reply and reply.strip() else None
 
     async def _approve(self, question: str) -> bool:
@@ -257,6 +268,11 @@ class TaskRun:
         self.vault.add_user_text(reply)
         for password in hidden:
             self.vault.add_user_text(password, is_password=True)
+        # A plain "yes" agrees to the values quoted in the question, such as: retry with "tomsmith"?
+        if YES_WORDS.fullmatch(reply):
+            passwords = find_passwords(question)
+            for value in QUOTED.findall(question):
+                self.vault.add_user_text(value, is_password=value in passwords)
         # A password in a reply is meant for the site the agent was on when it asked.
         self.vault.bind(self.address if self.policy.allows(self.address) else self.start_url)
         # The question itself stays in the step log, because it may repeat page text.

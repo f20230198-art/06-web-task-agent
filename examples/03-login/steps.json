@@ -3,13 +3,13 @@
   "result": {
     "outcome": "SUCCESS",
     "summary": "Done, and both checks agree.",
-    "answer": "Signing in as tomsmith worked: you reached the Secure Area (https://the-internet.herokuapp.com/secure), which shows \"You logged into a secure area!\" and a Logout link.",
+    "answer": "Signing in as tomsmith worked: you reached the secure area (/secure). The page shows the \"Secure Area\" heading, the banner \"You logged into a secure area!\", \"Logged in as tomsmith\" and a Logout button.",
     "evidence": "You logged into a secure area!",
     "steps": 5,
     "seconds": 16.8,
-    "cost_usd": 0.0167101,
+    "cost_usd": 0.0174646,
     "model": "anthropic/claude-sonnet-5.6, google/gemini-4-hydrogen (judge)",
-    "report_dir": "20261230-120327-go-to-https-the-internet-herokuapp-com-l"
+    "report_dir": "20261230-125243-go-to-https-the-internet-herokuapp-com-l"
   },
   "steps": [
     {
@@ -55,7 +55,7 @@
     {
       "number": 3,
       "action": {
-        "reason": "Enter the password placeholder as given.",
+        "reason": "Enter the password placeholder given by the user.",
         "action": "fill",
         "ref": "e21",
         "text": "{{password}}",
@@ -90,18 +90,18 @@
       "note": "button \"\uf090 Login\"",
       "url": "https://the-internet.herokuapp.com/secure",
       "screenshot": "step-04.png",
-      "seconds": 4.2
+      "seconds": 3.0
     },
     {
       "number": 5,
       "action": {
-        "reason": "The Secure Area page is shown with the success message.",
+        "reason": "The secure area page shows the success banner, heading and Logout button.",
         "action": "done",
         "ref": null,
         "text": null,
         "url": null,
         "question": null,
-        "answer": "Signing in as tomsmith worked: you reached the Secure Area (https://the-internet.herokuapp.com/secure), which shows \"You logged into a secure area!\" and a Logout link.",
+        "answer": "Signing in as tomsmith worked: you reached the secure area (/secure). The page shows the \"Secure Area\" heading, the banner \"You logged into a secure area!\", \"Logged in as tomsmith\" and a Logout button.",
         "quote": "You logged into a secure area!",
         "compared": null
       },
