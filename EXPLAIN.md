@@ -153,13 +153,21 @@ A real run of the `balanced` setup on a practice shop: log in, buy the cheapest 
 The loop, recovery and honest reporting are what is being assessed. A framework would hide them. From its documentation, browser-use 1.0 has the model write Python that drives the browser, which also blurs the split between driver and reasoning.
 
 **Why read text instead of using screenshots?**
-The outline is cheaper, and it gives each element an ID, so the model does not have to guess pixel positions. A screenshot is available through `look`. I did not run my own text-against-vision comparison; the choice rests on published work (see `RESEARCH.md`).
+I measured both on the same 8 pages with the same model (`tests/text_vs_vision.py`, two runs each):
+
+| | Right | Average cost per call | Average time per call |
+|---|---|---|---|
+| Text outline | 16 of 16 | $0.0073 | 1.9 s |
+| Screenshot | 16 of 16 | $0.0052 | 2.4 s |
+
+So quality was equal, text was a little faster, and **text was not cheaper overall**. It cost about half as much on small pages such as a login form ($0.002 against $0.004), but about three times as much on pages with many links ($0.013 against $0.004).
+I chose text because the rest of the design needs it. Each element has an ID, so code can check an action before it happens. The proof is a quote that code can look for on the page. Passwords can be removed from text before the model sees it. The outline also covers the page below the visible part. A screenshot is still available through `look`. These were single steps on simple pages, so this says nothing about long tasks or about canvas pages, where vision should win.
 
 **Why these models?**
-I measured them on the same 21 runs. `balanced` (Sonnet 5.6 plans): 21 correct, $0.0355 and 19.6 s on average, 0 false successes. `economy` (Haiku 5.5 plans, Sonnet takes over): 21 correct, $0.0129 and 22.2 s, 0 false successes. Older code with Haiku alone got 16. The judge is Gemini, from another company, so it is less likely to repeat the planner's mistake. `balanced` is the default because a strong planner stalls less. The sample is small, and these tasks were also used while building.
+I measured them on the same 21 runs. `balanced` (Sonnet 5.6 plans): 21 correct, $0.0331 and 19.0 s on average, 0 false successes. `economy` (Haiku 5.5 plans, Sonnet takes over): 21 correct, $0.0113 and 20.4 s, 0 false successes. Older code with Haiku alone got 16. The judge is Gemini, from another company, so it is less likely to repeat the planner's mistake. `balanced` is the default because a strong planner stalls less. The sample is small, and these tasks were also used while building.
 
 **How did you make it cheaper?**
-Several actions per call for one form, a shorter page outline, and a cheap-first setup. The average went from $0.0688 and 23.0 s per task (Sonnet, one action per call, older code) to $0.0355 and 19.6 s on the final `balanced` setup. Several things changed at once, so I cannot say how much each one saved.
+Several actions per call for one form, a shorter page outline, and a cheap-first setup. The average went from $0.0688 and 23.0 s per task (Sonnet, one action per call, older code) to $0.0331 and 19.0 s on the final `balanced` setup. Several things changed at once, so I cannot say how much each one saved.
 
 **How does it know it succeeded?**
 A quote and numbers checked by code (never a quote the agent typed itself), then a separate judge. This lowers the risk of a false success. It does not remove it.

@@ -76,6 +76,7 @@ A quote proves the text is on the page, not that the task is right. For "cheapes
 ### Why this fits
 
 - **IDs from the page outline beat pixel coordinates.** A 2026 study found that how the agent names its target mattered more than what it sees [source 1]. An earlier paper also named this matching step as the major challenge [source 2].
+- **Update, 30 Dec:** my own small test found text and screenshots equally accurate, with text cheaper only on small pages. See "Why read text" in `EXPLAIN.md`.
 - **Text first keeps it cheap.** The SauceDemo product page is about 5,600 characters as a snapshot **[tested]**. In the 2026 study, sending a screenshot and tree at every step cost 143k input tokens for one task [source 1].
 - **The page outline also completed more tasks.** Across 827 matched comparisons with three small models, the full outline finished 90.9% of tasks and screenshots 62.8% [source 20]. This is a new study by one author, and I found no sign of peer review.
 - **Text plus occasional vision has worked.** The authors of one production agent reported about 85% on the WebGames benchmark this way [source 3].

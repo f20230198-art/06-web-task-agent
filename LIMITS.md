@@ -8,8 +8,8 @@ Real runs on 30 Dec 2026 on the final code, graded by code against known answers
 |---|---|---|
 | Correct | 21 of 21 | 21 of 21 |
 | False successes | 0 | 0 |
-| Average cost per task | $0.0355 | $0.0129 |
-| Average time per task | 19.6 s | 22.2 s |
+| Average cost per task | $0.0331 | $0.0113 |
+| Average time per task | 19.0 s | 20.4 s |
 
 For comparison, older code on the same tasks:
 
@@ -18,7 +18,10 @@ For comparison, older code on the same tasks:
 | Sonnet 5.6, one action per call | 21 of 21 | $0.0688 | 23.0 s |
 | Haiku 5.5 alone | 16 of 21 | $0.0033 | 23.4 s |
 
-- These tasks were also used while building, to find and fix problems. None of them is unseen any more.
+- These 21 were also used while building, to find and fix problems, so they are no longer unseen.
+- **New sites:** five tasks on pages the agent had never been tried on (a shop, a country list, an order form, Wikipedia, a CAPTCHA page) were all correct on the first try with `balanced`, and again after the last change.
+- **Changing pages:** `tests/changing_shop.py` is a local shop whose layout, order, button words and element names change on every load, behind three kinds of cookie banner and a pop-up. `balanced`: 18 of 18. `economy`: 6 of 9. Of the three misses, two stopped and asked, and one put the item in the basket twice and still reported `SUCCESS`.
+- An earlier version of `balanced` also added an item twice once (8 of 9), by reopening the "add to basket" address. The instructions now forbid that, but code does not enforce it.
 - Haiku alone failed mostly by stopping to ask for something it could have worked out, such as splitting "Test User" into two names.
 
 It works best on ordinary pages with labelled buttons, links, forms and tables.
@@ -62,7 +65,7 @@ It works best on ordinary pages with labelled buttons, links, forms and tables.
 ## What to harden next, most important first
 
 1. Check every request that carries a password against that password's own site, including requests made by scripts.
-2. Ask for approval based on what an action does (any form submission), not on button words, and re-read the element just before clicking.
+2. Stop an action from being repeated by code, not only by instruction. Ask for approval based on what an action does (any form submission), not on button words, and re-read the element just before clicking.
 3. Tie evidence to the right place: require each value to come from a named page and element.
 4. Add a daily spending cap and a list of sites a user may start on.
 5. Ask for passwords separately instead of spotting them in free text.

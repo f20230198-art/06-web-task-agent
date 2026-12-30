@@ -73,8 +73,11 @@ Rules:
 - A CAPTCHA, a locked account or a similar wall means blocked. Quote the message that shows it.
 - If an action changed nothing, do not repeat it. Try something else.
 - If the page says it is loading, use wait.
+- Never reopen or reload an address that adds, orders or sends something. It can happen twice.
 - For cheapest, highest, latest and similar, look at all the candidates (other pages too) and
   list every value you compared in "compared", one entry per item, such as "Red pen: $2.50".
+  Before you leave the page with the candidates, write each one's name and value in "reason",
+  because you will not see that page again when you finish.
 - Do the final step (order, submit, send) only if the task asks for it. Otherwise ask_user first.
 - done needs the answer and a quote copied exactly from the visible text of the current page
   that proves it, a whole phrase or line. If the proof is a value in a box, quote just that value.

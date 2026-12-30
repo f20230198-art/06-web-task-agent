@@ -6,10 +6,10 @@
     "answer": "Name: Soumission\nPrice: \u00a350.10\nUPC: 6957f44c3847a760",
     "evidence": "6957f44c3847a760",
     "steps": 3,
-    "seconds": 14.7,
-    "cost_usd": 0.0327756,
+    "seconds": 12.1,
+    "cost_usd": 0.032037,
     "model": "anthropic/claude-sonnet-5.6, google/gemini-4-hydrogen (judge)",
-    "report_dir": "20261230-113011-on-https-books-toscrape-com-find-the-boo"
+    "report_dir": "20261230-114543-on-https-books-toscrape-com-find-the-boo"
   },
   "steps": [
     {
@@ -35,7 +35,7 @@
     {
       "number": 2,
       "action": {
-        "reason": "Open the Soumission detail page to read its title, price and UPC.",
+        "reason": "Open the Soumission detail page to get the UPC.",
         "action": "click",
         "ref": "e182",
         "text": null,
@@ -55,7 +55,7 @@
     {
       "number": 3,
       "action": {
-        "reason": "The Soumission detail page shows the title, price and UPC.",
+        "reason": "The detail page shows the title, price and UPC.",
         "action": "done",
         "ref": null,
         "text": null,

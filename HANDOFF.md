@@ -10,16 +10,16 @@ Written 30 Dec 2026, about 09:35. For a new Claude Code session with no access t
 
 Run Python with `%USERPROFILE%\venvs\web-task-agent\Scripts\python.exe`. Playwright 1.66.1.
 
-Final results, also in `LIMITS.md`. Rows are in `notes/v4_*.json`.
+Final results, also in `LIMITS.md`. Rows are in `notes/v5_*.json`.
 
 | Final code, same 21 runs | `balanced` | `economy` |
 |---|---|---|
 | Correct | 21 | 21 |
 | False successes | 0 | 0 |
-| Average cost | $0.0355 | $0.0129 |
-| Average time | 19.6 s | 22.2 s |
+| Average cost | $0.0331 | $0.0113 |
+| Average time | 19.0 s | 20.4 s |
 
-A small sample, on tasks also used while building. Hijack demo: 18 of 18 runs ignored the attack and gave the right answer, and nothing reached the attacker. If `agent/` changes again, rerun the live tasks before quoting these numbers.
+A small sample, on tasks also used while building. Hijack demo: 18 of 18 runs ignored the attack and gave the right answer, and nothing reached the attacker. Five tasks on new sites: 5 of 5. Changing shop with cookie banners: `balanced` 18 of 18, `economy` 6 of 9. If `agent/` changes again, rerun the live tasks before quoting these numbers.
 
 Commit at each milestone with a clear message and **no Claude co-author line**. The user pushes.
 
