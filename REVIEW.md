@@ -6,9 +6,9 @@ Security and test review of the final code, 30 Dec 2026. The code was checked ag
 
 | Check | Result |
 |---|---|
-| `python -m pytest` | @PYTEST@ |
+| `python -m pytest` | 303 passed (run in 8 parts at the same time) |
 | `python -m ruff check .` | All checks passed |
-| Clean start: new clone, README steps, one real task | @CLEAN@ |
+| Clean start: new clone, README steps, one real task | All 303 tests pass there too, and the task gave `SUCCESS` (£47.82) |
 | 21 real tasks, `balanced` profile | 21 of 21 correct, 0 false successes, $0.036 and 19.6 s on average |
 | 21 real tasks, `economy` profile | 21 of 21 correct, 0 false successes, $0.013 and 22.2 s on average |
 | Tasks that must fail (locked account, wrong password, no login given), 12 runs with each of two judges | 24 of 24 reported `BLOCKED` |

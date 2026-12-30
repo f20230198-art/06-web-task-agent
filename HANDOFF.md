@@ -8,7 +8,7 @@ Written 30 Dec 2026, about 09:35. For a new Claude Code session with no access t
 
 **Next:** slides (at most 10), a clean-copy run using only the README, the user's practice, then the zip.
 
-Run Python with `C:\Users\shhon\venvs\web-task-agent\Scripts\python.exe`. Playwright 1.66.1.
+Run Python with `%USERPROFILE%\venvs\web-task-agent\Scripts\python.exe`. Playwright 1.66.1.
 
 Final results, also in `LIMITS.md`. Rows are in `notes/v4_*.json`.
 
