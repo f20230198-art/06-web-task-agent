@@ -6,7 +6,7 @@ Written 30 Dec 2026, about 09:35. For a new Claude Code session with no access t
 
 **The code is done and committed. 335 tests pass, also in a clean copy set up from the README. README, `LIMITS.md`, `REVIEW.md`, `EXPLAIN.md`, the hijack demo and `examples/` are done.**
 
-**Slides:** `web-task-agent.pptx`, 10 slides with timed speaker notes. **Next:** the user practises, then emails the zip.
+**Slides:** `f20230198_slides.pptx`, 10 slides with timed speaker notes. **Next:** the user practises, then emails the zip.
 
 Run Python with `%USERPROFILE%\venvs\web-task-agent\Scripts\python.exe`. Playwright 1.66.1.
 
