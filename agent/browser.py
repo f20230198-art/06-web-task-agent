@@ -9,13 +9,13 @@ import json
 import re
 import time
 from typing import Self
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 
 from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import async_playwright
 
 from agent.models import Action, ActResult, FieldInfo, PageView
-from agent.safety import PLACEHOLDER, SecretVault, SitePolicy
+from agent.safety import PLACEHOLDER, SecretVault, SitePolicy, is_private
 
 # Time limits and size limits used by the browser.
 ACTION_TIMEOUT = 5000  # milliseconds
@@ -111,6 +111,28 @@ def _blank_passwords(outline: str, facts: dict[str, FieldInfo], values: set[str]
     return "\n".join(lines)
 
 
+# Parts of the outline that hold other parts but say nothing themselves.
+WRAPPERS = {"generic", "list", "listitem", "rowgroup", "row", "paragraph", "img", "group", "separator"}
+
+
+def compact(outline: str) -> str:
+    """Drop outline lines that tell the model nothing, so each call is cheaper."""
+    lines = []
+    for line in outline.splitlines():
+        bare = line.strip()
+        if bare.startswith("- /url:"):
+            continue  # links are followed by ID, not by address
+        match = OUTLINE_LINE.match(line)
+        # An unnamed wrapper is dropped unless it can be clicked or holds text of its own.
+        if match and match["role"] in WRAPPERS and "cursor=pointer" not in match["attrs"]:
+            named = '"' in line[: match.start("attrs")]
+            if not named and line[match.end("attrs") :].strip(" :'") == "":
+                continue
+        indent = len(line) - len(line.lstrip(" "))
+        lines.append(" " * (indent // 2) + bare.replace(" [cursor=pointer]", ""))
+    return "\n".join(lines)
+
+
 def _explain(error: Exception) -> str:
     """Turn a Playwright error into one short sentence without a stack trace."""
     text = str(error)
@@ -139,11 +161,16 @@ def _explain(error: Exception) -> str:
 class Browser:
     """A fresh browser for one task. Use with "async with" so it is always closed."""
 
-    def __init__(self, vault: SecretVault, policy: SitePolicy, headless: bool = True) -> None:
+    def __init__(self, vault: SecretVault, policy: SitePolicy, headless: bool = True, *,
+                 compact_outline: bool = False, block_media: bool = False, cdp_url: str = "") -> None:
         """Store the safety objects; the browser itself starts later."""
         self.vault = vault
         self.policy = policy
         self.headless = headless
+        vault.bind(policy.start_url)  # passwords in the task are meant for the task's site
+        self.compact_outline = compact_outline
+        self.block_media = block_media
+        self.cdp_url = cdp_url
         self.page = None
         # Things that are filled in while the browser runs.
         self._playwright = self._browser = self._context = None
@@ -151,6 +178,7 @@ class Browser:
         self._loading: set = set()  # main page navigations still in progress
         self._blocked: str | None = None
         self._dialog: str | None = None
+        self._password_site: str | None = None  # where a password was about to go without permission
         self._accept_dialog = False
         self._last_seen: tuple[str, str] | None = None  # address and text at the last reading
 
@@ -159,7 +187,12 @@ class Browser:
         try:
             # Launch a fresh browser with no saved logins.
             self._playwright = await async_playwright().start()
-            self._browser = await self._playwright.chromium.launch(headless=self.headless)
+            chromium = self._playwright.chromium
+            # Either start a browser here, or use one that is already running somewhere else.
+            if self.cdp_url:
+                self._browser = await chromium.connect_over_cdp(self.cdp_url)
+            else:
+                self._browser = await chromium.launch(headless=self.headless)
             self._context = await self._browser.new_context(
                 viewport={"width": 1280, "height": 800}, accept_downloads=False, service_workers="block"
             )
@@ -179,7 +212,9 @@ class Browser:
 
     async def __aexit__(self, *exc_info) -> None:
         """Close the browser, even if the task failed."""
-        for close in (self._browser and self._browser.close, self._playwright and self._playwright.stop):
+        # The task's own tabs and cookies go first, because a remote browser keeps running.
+        for close in (self._context and self._context.close, self._browser and self._browser.close,
+                      self._playwright and self._playwright.stop):
             if close:
                 try:
                     await close()
@@ -213,10 +248,28 @@ class Browser:
             if self._is_page_navigation(request) and not self.policy.allows(request.url):
                 self._note_blocked(request.url)
                 await route.abort("aborted")  # "aborted" leaves the current page in place
+            elif request.url.startswith("http") and is_private(request.url) and not self.policy.allows(request.url):
+                await route.abort()  # a page must not use the agent to look inside the local network
+            elif self._is_page_navigation(request) and self.vault.contains_secret(request.post_data or ""):
+                await self._send_login(route)
+            elif self.block_media and request.resource_type in ("image", "media", "font"):
+                await route.abort()
             else:
                 await route.continue_()
         except PlaywrightError:
             pass  # the page closed while the request was waiting
+
+    async def _send_login(self, route) -> None:
+        """Send a form with a password, and stop if the answer forwards it to another site."""
+        request = route.request
+        response = await route.fetch(max_redirects=0, timeout=LOAD_TIMEOUT)
+        # 307 and 308 tell the browser to send the same form, password included, to a new address.
+        target = urljoin(request.url, response.headers.get("location", ""))
+        if response.status in (307, 308) and not self.policy.allows(target):
+            self._note_blocked(target)
+            await route.abort("aborted")
+        else:
+            await route.fulfill(response=response)
 
     def _on_request(self, request) -> None:
         """Keep track of pages that are still loading."""
@@ -348,6 +401,8 @@ class Browser:
         facts = dict(zip(boxes, await asyncio.gather(*map(self._box_facts, boxes)), strict=True))
         # Hide passwords, then shorten at a line break if too long.
         outline = self.vault.mask(_blank_passwords(outline, facts, values))
+        if self.compact_outline:
+            outline = compact(outline)
         trimmed = len(outline) > OUTLINE_LIMIT
         if trimmed:
             outline = outline[: max(outline.rfind("\n", 0, OUTLINE_LIMIT + 1), 0)]
@@ -376,7 +431,7 @@ class Browser:
     async def act(self, action: Action, accept_dialog: bool = False) -> ActResult:
         """Do one action. Page problems come back as a message, not an exception."""
         # Do the action, turning page errors into a message.
-        self._dialog = None
+        self._dialog = self._password_site = None
         self._accept_dialog = accept_dialog
         value_now = None
         try:
@@ -385,7 +440,8 @@ class Browser:
             ok, message = False, _explain(error)
         try:
             # Let the page react before reporting.
-            await self._after_action()
+            # Typing rarely starts a navigation, so it needs a shorter pause than a click.
+            await self._after_action(0.05 if action.action == "fill" else 0.3)
         except BROWSER_ERRORS:
             pass  # perceive will look again
         finally:
@@ -393,16 +449,17 @@ class Browser:
         # Report a refused site, and hide passwords in the reply.
         blocked, self._blocked = self._blocked, None
         if blocked:
-            ok, message = False, f"blocked: the page tried to go to {blocked}, which is not an allowed site"
+            ok, message = False, f"blocked: this step leads to {blocked}, which is not an allowed site"
         return ActResult(
             ok=ok, message=self.vault.mask(message), value_now=value_now, blocked_site=blocked,
+            password_site=self._password_site,
             dialog=None if self._dialog is None else self.vault.mask(self._dialog),
         )
 
-    async def _after_action(self) -> None:
+    async def _after_action(self, pause: float) -> None:
         """Give a navigation or new tab a moment to happen, then check where we are."""
         started = time.monotonic()
-        await asyncio.sleep(0.3)
+        await asyncio.sleep(pause)
         while self._loading and time.monotonic() - started < ACTION_TIMEOUT / 1000:
             await asyncio.sleep(0.1)
         self._loading.clear()
@@ -465,6 +522,14 @@ class Browser:
         if facts["is_password"] or facts["in_password_form"]:
             if not self.vault.user_supplied(text):
                 return False, "only values the user gave may be typed into a login or password form", None
+            # The box may sit in a frame that belongs to another site.
+            owner = await self._owner_url(element)
+            if not self.policy.allows(owner):
+                self._note_blocked(owner)
+                return False, "", None
+            if not self.vault.may_type_on(text, owner):
+                self._password_site = urlsplit(owner).hostname
+                return False, f"this password was not given for {self._password_site}", None
         elif PLACEHOLDER.search(text):
             return False, "a password may only be typed into a login or password form", None
         # Type the value.
@@ -481,6 +546,15 @@ class Browser:
         if facts["is_password"] and typed and not self.vault.is_secret(typed):
             return True, "", "(hidden)"
         return True, "", self.vault.mask(typed)
+
+    async def _owner_url(self, element) -> str:
+        """The address of the page or frame that a box really belongs to."""
+        handle = await element.element_handle(timeout=ACTION_TIMEOUT)
+        frame = await handle.owner_frame()
+        # Frames without an address of their own belong to the page around them.
+        while frame and frame.parent_frame and frame.url.startswith("about:"):
+            frame = frame.parent_frame
+        return frame.url if frame else ""
 
     async def _wait_for_change(self) -> str:
         """Watch the page until its address or visible text differs from the last reading."""

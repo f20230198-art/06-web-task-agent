@@ -4,9 +4,10 @@ No browser and no model here.
 """
 from __future__ import annotations
 
+import ipaddress
 import json
 import re
-from urllib.parse import quote, quote_plus, urlsplit
+from urllib.parse import quote, quote_plus, unquote_plus, urlsplit
 
 from agent.models import Action, PageView
 
@@ -78,14 +79,21 @@ def _looks_like_password(value: str) -> bool:
     return bool(re.search(r"[\d!@#$%^&*_]|[a-z][A-Z]", value))
 
 
+ADDRESS_PASSWORD = re.compile(r"[?&](?:password|passwd|passcode|pwd|pass)=([^&#\s]+)", re.IGNORECASE)
+
+
 def find_passwords(text: str) -> list[str]:
     """Passwords written in a task or reply, in the order they appear."""
-    found: list[tuple[int, str]] = []
+    # A password inside a web address, such as ?user=tom&password=X.
+    in_address = [(m.start(), unquote_plus(m[1])) for m in ADDRESS_PASSWORD.finditer(text)]
+    # Web addresses are blanked next: in "log in at site.com/login" the last part is no password.
+    text = re.sub(r"https?://\S+", lambda match: "\0" * len(match[0]), text)
+    found: list[tuple[int, str]] = in_address
     headers: list[range] = []
 
     # Save a match unless it is just an ordinary word or symbol.
     def keep(position: int, value: str, quoted: bool) -> None:
-        if not value or PLACEHOLDER.fullmatch(value):
+        if not value or "\0" in value or PLACEHOLDER.fullmatch(value):
             return
         ordinary = value.lower() in NOT_PASSWORDS or not any(c.isalnum() for c in value)  # "=", "-"
         if ordinary and not quoted:
@@ -165,6 +173,7 @@ class SecretVault:
     def __init__(self, task: str = "") -> None:
         """Start with no passwords, then read the task."""
         self._secrets: dict[str, str] = {}  # real value -> placeholder
+        self._sites: dict[str, SitePolicy] = {}  # placeholder -> where it may be typed
         self._user_texts: list[str] = []
         if task:
             self.add_user_text(task)
@@ -222,6 +231,27 @@ class SecretVault:
         """Passwords long enough to look for in a page, for hiding them in pictures."""
         return [secret for secret in self._secrets if len(secret) >= MIN_GLOBAL_MASK]
 
+    def contains_secret(self, text: str) -> bool:
+        """Is one of the real passwords in this text, in any of its written forms?"""
+        return any(variant in text for secret in self._secrets for variant in _variants(secret))
+
+    def bind(self, url: str) -> None:
+        """Passwords that have no site yet belong to this one."""
+        for placeholder in self._secrets.values():
+            if placeholder not in self._sites:
+                self._sites[placeholder] = SitePolicy(url)
+
+    def may_type_on(self, text: str, url: str) -> bool:
+        """Does every password in this text belong to the site it is about to be typed on?"""
+        return all(match[0] in self._sites and self._sites[match[0]].allows(url)
+                   for match in PLACEHOLDER.finditer(text))
+
+    def allow_on(self, text: str, host: str) -> None:
+        """The user agreed that the passwords in this text may be used on one more site."""
+        for match in PLACEHOLDER.finditer(text):
+            if match[0] in self._sites:
+                self._sites[match[0]].approve(host)
+
     def is_secret(self, value: str) -> bool:
         """Is this exact value one of the passwords?"""
         return value in self._secrets
@@ -266,11 +296,21 @@ def _host(url: str) -> str:
     return host.removeprefix("www.")
 
 
+def is_private(url: str) -> bool:
+    """Does this address belong to this computer or the local network, such as a router page?"""
+    host = (urlsplit(url).hostname or "").rstrip(".").lower()
+    try:
+        return not ipaddress.ip_address(host).is_global
+    except ValueError:  # a name, not a number
+        return "." not in host or host.endswith((".localhost", ".local", ".internal", ".lan"))
+
+
 class SitePolicy:
     """Which sites the agent may visit: the start site, its subdomains, and approved ones."""
 
     def __init__(self, start_url: str) -> None:
         """The start site is the first allowed site."""
+        self.start_url = start_url
         self._hosts = {_host(start_url)}
 
     def allows(self, url: str) -> bool:

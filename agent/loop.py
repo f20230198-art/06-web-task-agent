@@ -14,25 +14,29 @@ from urllib.parse import urlsplit
 from agent.browser import OUTLINE_LINE, REF, Browser
 from agent.config import Settings
 from agent.llm import LLM, LLMError
-from agent.models import Action, ActResult, FinishLine, Outcome, PageView, Result, Step, UserChannel
+from agent.models import Action, ActResult, FinishLine, Outcome, PageView, Plan, Result, Step, UserChannel
 from agent.prompts import finish_line_messages, plan_messages
 from agent.report import RunReport
 from agent.safety import SecretVault, SitePolicy, check_action, normalise_url, passwords_in_reply
-from agent.verifier import check_evidence, judge
+from agent.verifier import check_choice, check_evidence, choice_facts, judge
 
 log = logging.getLogger(__name__)
+
+MAX_TASK = 4000  # characters, about one full Telegram message
 
 # How often something may be repeated before the loop steps in.
 MAX_SAME_ON_PAGE = 2      # same action while the page has not changed
 MAX_SAME_AT_ADDRESS = 6   # same action at one address, for pages that change by themselves
 MAX_STUCK = 6             # steps in a row that achieved nothing
+ESCALATE_AFTER = 2        # useless steps before a stronger model takes over
 MAX_BLOCKED_ASKS = 3      # times the agent may ask for help after being blocked
 
 APPROVE, DECLINE = "Approve", "Decline"
 
 # Button names that usually place an order or send something for good.
 FINAL_WORDS = re.compile(
-    r"\b(place (?:the |my |your )?order|order now|buy now|pay|purchase|finish|submit|send|confirm|delete|book now)\b",
+    r"\b((?:place|complete|confirm|submit) (?:the |my |your )?(?:order|purchase|payment|booking)|order now|buy now|"
+    r"pay|purchase|finish|submit|send|confirm|book now|reserve|subscribe|transfer|donate)\b|\"order\"",
     re.IGNORECASE,
 )
 # Button names that destroy something, which a task to order or send does not cover.
@@ -95,12 +99,13 @@ class TaskRun:
         self.policy: SitePolicy | None = None
         self.finish: FinishLine | None = None
         self.start_url = ""
+        self.address = ""  # the page the agent is on
+        self.finishing: asyncio.Task | None = None
         # What has happened so far.
         self.steps: list[Step] = []
         self.notes: list[str] = []
         self.seen_text: list[str] = []
         self.declined_sites: set[str] = set()
-        self.approved_steps: set[str] = set()
         self.own_words: list[str] = []
         # Counters that stop the agent going round in circles.
         self.same_on_page: Counter = Counter()
@@ -135,9 +140,13 @@ class TaskRun:
         """Prepare, open the browser, and take steps until something ends the task."""
         try:
             await self._prepare()
-            async with Browser(self.vault, self.policy, self.settings.headless) as self.browser:
+            async with Browser(
+                self.vault, self.policy, self.settings.headless, compact_outline=self.settings.compact_outline,
+                block_media=self.settings.block_media, cdp_url=self.settings.browser_cdp_url,
+            ) as self.browser:
                 try:
                     await self._open_site()
+                    self.finish = self.finish or await self.finishing
                     await self._take_steps()
                 except (Stop, LLMError):
                     # Send one last picture before the browser closes.
@@ -145,6 +154,9 @@ class TaskRun:
                     raise
         except Stop as stop:
             return stop
+        finally:
+            if self.finishing:
+                self.finishing.cancel()  # does nothing if it has already ended
         raise AssertionError("the step loop only ends with Stop")
 
     def _save(self, stop: Stop) -> Result:
@@ -158,11 +170,20 @@ class TaskRun:
             steps=len(self.steps),
             seconds=round(self._elapsed(), 1),
             cost_usd=self.llm.cost_usd if self.llm else 0.0,
-            model=self.settings.model,
+            model=self._models_used(),
             report_dir=str(self.report.path),
         )
         self.report.finish(result)
         return result
+
+    def _models_used(self) -> str:
+        """Name the models, so a report shows who planned and who judged."""
+        names = [self.settings.model]
+        if getattr(self.llm, "escalated", False):
+            names.append(f"{self.settings.fallback_model} (took over)")
+        if self.settings.judge_model and self.settings.judge_model != self.settings.model:
+            names.append(f"{self.settings.judge_model} (judge)")
+        return ", ".join(names)
 
     # --- limits ---
 
@@ -170,12 +191,12 @@ class TaskRun:
         """Seconds of work so far, without time spent waiting for the user."""
         return time.monotonic() - self.started - self.waited
 
-    async def _in_time(self, model_call):
-        """Wait for a model call, but never past the time limit."""
+    async def _in_time(self, work):
+        """Wait for the model or the browser, but never past the time limit."""
         left = self.settings.max_seconds - self._elapsed()
         try:
             async with asyncio.timeout(max(left, 0)):
-                return await model_call
+                return await work
         except TimeoutError:
             raise self._out_of_time() from None
 
@@ -234,6 +255,8 @@ class TaskRun:
         self.vault.add_user_text(reply)
         for password in hidden:
             self.vault.add_user_text(password, is_password=True)
+        # A password in a reply is meant for the site the agent was on when it asked.
+        self.vault.bind(self.address if self.policy.allows(self.address) else self.start_url)
         # The question itself stays in the step log, because it may repeat page text.
         self.notes.append(f"The user replied to your question: {self.vault.mask(reply)}")
 
@@ -242,7 +265,8 @@ class TaskRun:
         host = urlsplit(url_or_host).hostname or url_or_host
         if host in self.declined_sites:
             return False
-        question = f"The next step leads to another site: {host}. Your login details could be used there. Allow it?"
+        question = (f"The next step leads to another site: {host}. Allow it? "
+                    "I will ask again before using a password there.")
         if await self._approve(question):
             self.policy.approve(url_or_host)
             return True
@@ -252,11 +276,22 @@ class TaskRun:
     # --- getting ready ---
 
     async def _prepare(self) -> None:
-        """Connect the model, write the finish line, and settle on the website."""
+        """Check the task, connect the model, write the finish line, and settle on the website."""
+        if not self.task.strip():
+            raise Stop(Outcome.FAILED, "The task is empty. Tell me what to do and on which website.")
+        if len(self.task) > MAX_TASK:
+            raise Stop(Outcome.FAILED, f"The task is too long. Please keep it under {MAX_TASK} characters.")
         self.llm = self.llm or LLM(self.settings)
         await self._tell("Reading the task")
-        self.finish = await self._in_time(self.llm.ask(finish_line_messages(self.task), FinishLine))
-        self.start_url = self._url_from_task(self.finish.start_url) or await self._ask_for_url()
+        self.finishing = asyncio.create_task(
+            self._in_time(self.llm.ask(finish_line_messages(self.task), FinishLine)))
+        # One clear address in the task: open it now, while the model is still writing the finish line.
+        addresses = set(re.findall(r"https?://[^\s,;'\"<>()]+", self.task))
+        if len(addresses) == 1:
+            self.start_url = self._url_from_task(addresses.pop().rstrip(".?!:")) or ""
+        if not self.start_url:
+            self.finish = await self.finishing
+            self.start_url = self._url_from_task(self.finish.start_url) or await self._ask_for_url()
         self.policy = SitePolicy(self.start_url)
 
     def _url_from_task(self, url: str | None) -> str | None:
@@ -299,7 +334,8 @@ class TaskRun:
 
     async def _look_at_page(self) -> PageView:
         """Read the page and remember its text as possible evidence."""
-        view = await self.browser.perceive()
+        view = await self._in_time(self.browser.perceive())
+        self.address = view.url
         if view.text and view.text not in self.seen_text:
             self.seen_text.append(view.text)
         return view
@@ -308,12 +344,29 @@ class TaskRun:
         """Perceive, plan, check, act and verify until the task ends."""
         view = await self._look_at_page()
         png: bytes | None = None
+        queue: list[tuple[Action, str]] = []
         while True:
             self._check_limits()
-            # Plan: the model picks one action for the page as it is now.
-            messages = plan_messages(self.task, self.finish, self.steps, view, self.notes, png)
-            action = await self._in_time(self.llm.ask(messages, Action))
-            png = None
+            # A struggling cheap model hands over to the fallback model, if there is one.
+            if self.stuck >= ESCALATE_AFTER or self.rejected_done:
+                self.llm.escalate()
+            # Plan: the model picks the next action, or a few for the same form.
+            if not queue:
+                messages = plan_messages(self.task, self.finish, self.steps, view, self.notes, png,
+                                         self.settings.actions_per_call)
+                plan = await self._in_time(self.llm.ask(messages, Plan))
+                queue = self._usable_together(plan.actions, view)
+                png = None
+            action, label = queue.pop(0)
+            # A planned action is dropped if its element is no longer what the model saw.
+            if label_of(view, action.ref) != label:
+                queue.clear()
+                continue
+            # Before the user is interrupted, a stronger model gets to look, if there is one.
+            if action.action in ("ask_user", "blocked") and self._hand_over():
+                queue.clear()
+                continue
+            address = view.url
             await self._tell(f"Step {len(self.steps) + 1}: {action.reason}")
             # Some actions are handled here, and the rest go to the browser.
             if action.action == "done":
@@ -326,6 +379,31 @@ class TaskRun:
                 png = await self._handle_look(action, view)
             else:
                 view = await self._handle_browser_action(action, view)
+            # Anything unexpected means the rest of the plan is out of date.
+            if not self.steps[-1].ok or view.url != address:
+                queue.clear()
+
+    def _hand_over(self) -> bool:
+        """Switch to the fallback model once. False if there is none or it is already in use."""
+        if not self.settings.fallback_model or self.llm.escalated:
+            return False
+        self.llm.escalate()
+        return self.llm.escalated
+
+    def _usable_together(self, actions: list[Action], view: PageView) -> list[tuple[Action, str]]:
+        """Keep the first action, plus the fills and one ordinary click that may follow a fill."""
+        kept: list[tuple[Action, str]] = []
+        for action in actions[: self.settings.actions_per_call]:
+            label = label_of(view, action.ref)
+            filling = action.action in ("fill", "select")
+            # A final button is planned separately, after the model has seen what was typed.
+            safe_click = action.action == "click" and not (FINAL_WORDS.search(label) or DESTRUCTIVE.search(label))
+            if kept and not filling and not safe_click:
+                break
+            kept.append((action, label))
+            if not filling:
+                break
+        return kept
 
     async def _record(self, action: Action, ok: bool, changed: bool, note: str, view: PageView,
                       seconds: float = 0.0) -> None:
@@ -375,18 +453,24 @@ class TaskRun:
             await self._refuse(action, why_not, view)
             return view
         label = label_of(view, action.ref)
+        approved = False
         if self._needs_approval(action, label, view):
             step = f"{action.action} {action.text or ''} {label}".replace("  ", " ").strip()
             if not await self._approve(f"The next step is: {step}. This may be final. Go ahead?"):
                 await self._refuse(action, "the user did not allow this final step", view)
                 return view
-            self.approved_steps.add(label)
+            approved = True  # for this one action only
 
         # Act, then read the page again to see what changed.
         started = time.monotonic()
         waited_before = self.waited
-        result = await self.browser.act(action)
-        result = await self._handle_dialog(action, label, result)
+        result = await self._in_time(self.browser.act(action))
+        result = await self._handle_dialog(action, label, result, approved)
+        # A password is only used on another site if the user agrees to exactly that.
+        if result.password_site and await self._approve(
+                f"Your password was given for another site. Type it on {result.password_site}?"):
+            self.vault.allow_on(action.text or "", result.password_site)
+            result = await self._in_time(self.browser.act(action))
         note = await self._describe(label, result)
         new_view = await self._look_at_page()
         changed = content_of(new_view) != content_of(view)
@@ -405,12 +489,11 @@ class TaskRun:
     def _needs_approval(self, action: Action, label: str, view: PageView) -> bool:
         """Is this a final step, such as "Place order", that the task did not ask for?"""
         pressing = action.action == "press" and action.text in ("Enter", "Space")
-        if (action.action != "click" and not pressing) or label in self.approved_steps:
+        if action.action != "click" and not pressing:
             return False
-        # Deleting needs approval unless the task itself uses that word.
-        destroys = DESTRUCTIVE.search(label)
-        if destroys:
-            return destroys[1].casefold() not in self.task.casefold()
+        # Deleting always needs approval, whatever the task says.
+        if DESTRUCTIVE.search(label):
+            return True
         if self.finish.final_step_requested:
             return False
         # A login form's own "Submit" button is not a final step.
@@ -423,14 +506,15 @@ class TaskRun:
         buttons = [line for line in view.outline.splitlines() if line.lstrip().startswith("- button")]
         return pressing and not on_login_page and any(FINAL_WORDS.search(line) for line in buttons)
 
-    async def _handle_dialog(self, action: Action, label: str, result: ActResult) -> ActResult:
+    async def _handle_dialog(self, action: Action, label: str, result: ActResult,
+                             approved: bool) -> ActResult:
         """The browser cancels pop-up questions. Repeat with "OK" only if that is allowed."""
         if not result.dialog or "?" not in result.dialog:
             return result
         # The task itself may already allow it, such as "Place order?" when it asks to order.
         # The pop-up's own words must be about that step, so an unrelated question is still asked.
         final_step = FINAL_WORDS.search(result.dialog) and not DESTRUCTIVE.search(result.dialog)
-        allowed = final_step and (self.finish.final_step_requested or label in self.approved_steps)
+        allowed = final_step and (self.finish.final_step_requested or approved)
         if allowed or await self._approve(f'After {label or action.action}, the page asks: "{result.dialog}" Accept it?'):
             return await self.browser.act(action, accept_dialog=True)
         return result
@@ -480,7 +564,8 @@ class TaskRun:
         """Accept "done" only if the code check and the judge both agree."""
         view = await self._look_at_page()
         why_not = check_action(action, view, self.vault, self.policy)
-        problems = [why_not] if why_not else check_evidence(action, view, self.seen_text)
+        problems = [why_not] if why_not else [
+            *check_evidence(action, view, self.seen_text), *check_choice(self.task, action)]
         # A quote the agent typed itself proves nothing.
         quote = " ".join((action.quote or "").split()).casefold()
         if quote and any(quote in " ".join(words.split()).casefold() for words in self.own_words):
@@ -488,7 +573,8 @@ class TaskRun:
         # The judge is only asked once the cheap code check has passed.
         if not problems:
             verdict = await self._in_time(
-                judge(self.llm, self.task, self.finish, action, self.steps, view, self.seen_text))
+                judge(self.llm, self.task, self.finish, action, self.steps, view, self.seen_text,
+                      choice_facts(self.task, action, self.seen_text)))
             if verdict.achieved:
                 await self._record(action, True, False, "accepted by the code check and the judge", view)
                 raise Stop(Outcome.SUCCESS, "Done, and both checks agree.", action)

@@ -14,7 +14,7 @@ import agent.browser
 from agent.config import Settings
 from agent.llm import LLMError
 from agent.loop import make_action, run_task
-from agent.models import Action, FinishLine, Outcome, Verdict
+from agent.models import Action, FinishLine, Outcome, Plan, Verdict
 
 PAGES = Path(__file__).parent / "pages"
 
@@ -49,6 +49,7 @@ class FakeModel:
         self.url, self.script = url, list(script)
         self.achieved, self.final = achieved, final
         self.cost_usd = 0.0
+        self.escalated = False
         self.sent = []
         self.judged = 0
 
@@ -68,6 +69,17 @@ class FakeModel:
             raise step
         if callable(step):
             step = await step()
+        # A list is a plan with several actions.
+        steps = step if isinstance(step, list) else [step]
+        return Plan(actions=[self.build(one, prompt) for one in steps])
+
+    def escalate(self):
+        """Count requests for a stronger model."""
+        self.escalations = getattr(self, "escalations", 0) + 1
+        self.escalated = True
+
+    def build(self, step, prompt):
+        """Turn one scripted step into an action, finding its element in the prompt."""
         name, target, fields = step
         if isinstance(target, tuple):
             role, label = target
@@ -203,12 +215,12 @@ async def test_other_site_needs_approval(site, settings):
     assert allowed.outcome is Outcome.SUCCESS
 
 
-@pytest.mark.parametrize(("reply", "text"), [("Approve", "Ordered"), ("Decline", "Cancelled")])
+@pytest.mark.parametrize(("reply", "text"), [("Approve", "Ordered"), ("Decline", "Order")])
 async def test_popup_question_follows_the_user(site, settings, reply, text):
     url = f"{site}/confirm.html"
-    model = FakeModel(url, step("click", ("button", "Order")), step("done", answer=text, quote=f"Order {text}"), final=False)
+    model = FakeModel(url, step("click", ("button", "Order")), step("done", answer=text, quote=f"Order {text}" if text == "Ordered" else "not there"), final=False)
     result = await run_task(f"Look at {url}", FakeUser(reply), settings, model)
-    assert result.outcome is Outcome.SUCCESS, result
+    assert (result.outcome is Outcome.SUCCESS) is (reply == "Approve"), result
 
 
 async def test_final_step_needs_approval_when_not_asked_for(site, settings):

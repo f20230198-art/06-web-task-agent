@@ -2,7 +2,7 @@
 import pytest
 
 from agent.models import Action, FinishLine, PageView, Verdict
-from agent.verifier import check_evidence, judge
+from agent.verifier import check_choice, check_evidence, choice_facts, judge
 
 # Made-up text of two visited pages.
 PRODUCTS = "Onesie\n$7.99\nJacket\n$49.99\nBike Light\n$9.99"
@@ -147,3 +147,28 @@ def test_short_price_is_a_clear_quote():
     view = PageView(url="u", title="t", outline="", text="Book £23.21 Sale")
     assert check_evidence(_claim("£23.21"), view, []) == []
     assert check_evidence(_claim("Sale"), view, [])
+
+
+@pytest.mark.parametrize(("task", "compared", "answer", "fine"), [
+    ("buy the cheapest pen", ["Red: $2.50", "Blue: $1.99"], "Blue at $1.99", True),
+    ("buy the cheapest pen", ["Red: $2.50", "Blue: $1.99"], "Red at $2.50", False),
+    ("the most expensive book", ["A Rs. 1,200", "B Rs. 900"], "B, Rs. 900", False),
+    ("total of the latest invoice", ["INV-1, 3 October 2026", "INV-2, Dec 9, 2026"], "INV-1 of 3 October 2026", False),
+    ("total of the latest invoice", ["INV-1, 3 October 2026", "INV-2, 2026-12-09"], "INV-2 of 9 December 2026", True),
+    # Not sure, so the code says nothing and leaves it to the judge.
+    ("buy the cheapest pen", ["Red: $2.50 or $1", "Blue: $1.99"], "Red at $2.50", True),
+    ("buy the cheapest pen", ["Red", "Blue"], "Red at $2.50", True),
+    ("the latest and cheapest", ["$1", "$2"], "$2", True),
+    ("buy a pen", ["$1", "$2"], "$2", True),
+])
+def test_code_works_out_the_right_choice(task, compared, answer, fine):
+    """Cheapest and latest are calculated, but only when every value is clear."""
+    claim = _claim("anything", answer).model_copy(update={"compared": compared})
+    assert (check_choice(task, claim) == []) is fine
+
+
+def test_judge_gets_values_the_agent_left_out():
+    """A cheaper item that the agent did not mention is still shown to the judge."""
+    claim = _claim("x", "Red at $2.50").model_copy(update={"compared": ["Red: $2.50", "Green: $3"]})
+    facts = choice_facts("buy the cheapest pen", claim, ["Home", "Red $2.50 Green $3.00 Blue $1.99"])
+    assert facts == "1.99, 2.5, 3.0"

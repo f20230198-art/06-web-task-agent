@@ -225,6 +225,10 @@ async def test_every_password_box_is_blanked(open_page):
 async def test_password_box_in_a_frame(open_page):
     """Password rules also work inside a frame from another site."""
     browser = await open_page("frame.html", "log in with password topsecret9")
+    # Nothing is read or typed there until the user approves the frame's site and the password for it.
+    assert "Inside the frame" not in (await browser.perceive()).text
+    browser.policy.approve("http://localhost")
+    await browser.page.reload()
     view = await browser.perceive()
     assert "Inside the frame" in view.text  # other sites' frames load
     assert "framepass" not in view.outline
@@ -232,6 +236,9 @@ async def test_password_box_in_a_frame(open_page):
     assert password.startswith("f")
     assert view.fields[password].is_password
     assert view.fields[ref_of(view, "textbox", "Card user")].in_password_form
+    refused = await browser.act(do("fill", password, "{{password}}"))
+    assert refused.password_site == "localhost" and not refused.ok
+    browser.vault.allow_on("{{password}}", "localhost")
     result = await browser.act(do("fill", password, "{{password}}"))
     assert result.value_now == "{{password}}"
     assert "topsecret9" not in (await browser.perceive()).model_dump_json()

@@ -151,3 +151,14 @@ def test_check_action():
     assert check("ask_user") and check("done")
     assert check("ask_user", question="Which?") is None and check("done", answer="7") is None
     assert check("wait") is None and check("back") is None and check("blocked") is None
+
+
+@pytest.mark.parametrize(("task", "expected"), [
+    ("Log in at https://example.com/login.html", []),
+    ("Log in at https://example.com/account/signin with tom / Secret42", ["Secret42"]),
+    ("Sign in on http://127.0.0.1:8000/login-page, username tom, password Secret42", ["Secret42"]),
+    ("Reset my password https://example.com/reset", []),
+])
+def test_part_of_an_address_is_not_a_password(task, expected):
+    """The end of a web address must never be masked as if it were a password."""
+    assert find_passwords(task) == expected

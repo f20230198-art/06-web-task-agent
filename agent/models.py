@@ -32,6 +32,14 @@ class Action(BaseModel):
     compared: list[str] | None = Field(description="done: every value compared to reach the answer, such as all prices.")
 
 
+class Plan(BaseModel):
+    """The model's reply: usually one action, or a few that fill in the same form."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    actions: list[Action] = Field(min_length=1, max_length=10)
+
+
 class FinishLine(BaseModel):
     """Written by the model before it acts."""
 
@@ -78,6 +86,7 @@ class ActResult(BaseModel):
     value_now: str | None = None
     dialog: str | None = None
     blocked_site: str | None = None
+    password_site: str | None = None
 
 
 class Step(BaseModel):

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from datetime import date, datetime
 
 from agent.llm import LLM
 from agent.models import Action, FinishLine, PageView, Step, Verdict
@@ -92,12 +93,85 @@ def check_evidence(action: Action, view: PageView, visited_text: list[str]) -> l
     return problems
 
 
+# Words that ask for the smallest or largest of something.
+SMALLEST = re.compile(r"\b(cheapest|lowest|least expensive|smallest|earliest|oldest)\b", re.IGNORECASE)
+LARGEST = re.compile(r"\b(most expensive|dearest|highest|largest|biggest|latest|newest|most recent)\b", re.IGNORECASE)
+ABOUT_TIME = re.compile(r"\b(earliest|oldest|latest|newest|most recent)\b", re.IGNORECASE)
+# An amount with a currency, such as $7.99 or Rs. 500, and dates that can be read in only one way.
+MONEY = re.compile(r"(?:[$€£₹¥]|\b(?:Rs\.?|USD|EUR|GBP|INR)) ?(\d[\d,]*(?:\.\d+)?)", re.IGNORECASE)
+DATES = [
+    (re.compile(r"\b\d{4}-\d{2}-\d{2}\b"), ["%Y-%m-%d"]),
+    (re.compile(r"\b\d{1,2} [A-Z][a-z]{2,8},? \d{4}\b"), ["%d %B %Y", "%d %b %Y"]),
+    (re.compile(r"\b[A-Z][a-z]{2,8} \d{1,2},? \d{4}\b"), ["%B %d %Y", "%b %d %Y"]),
+]
+
+
+def _amounts(text: str) -> list[float]:
+    """Every amount of money in a text."""
+    return [float(found.replace(",", "")) for found in MONEY.findall(text)]
+
+
+def _dates(text: str) -> list[date]:
+    """Every clear date in a text. 03/04/2026 is left out, because it can mean two days."""
+    found = []
+    for pattern, formats in DATES:
+        for match in pattern.findall(text):
+            for style in formats:
+                try:
+                    found.append(datetime.strptime(match.replace(",", ""), style).date())
+                    break
+                except ValueError:
+                    continue
+    return found
+
+
+def _wanted(task: str) -> tuple | None:
+    """What the task asks for, as (min or max, how to read a value), or None if that is not clear."""
+    small, large = SMALLEST.search(task), LARGEST.search(task)
+    if bool(small) == bool(large):
+        return None  # neither, or both: leave it to the judge
+    return (min if small else max), (_dates if ABOUT_TIME.search(task) else _amounts)
+
+
+def check_choice(task: str, action: Action) -> list[str]:
+    """Work out the cheapest, latest and so on from the compared values, and test the answer.
+
+    It only speaks up when it is sure: each compared item must hold exactly one amount or date.
+    """
+    wanted = _wanted(task)
+    if wanted is None or action.action != "done":
+        return []
+    pick, read = wanted
+    values = [read(item) for item in action.compared or []]
+    if len(values) < 2 or any(len(value) != 1 for value in values):
+        return []
+    best = pick(value[0] for value in values)
+    stated = read(f"{action.answer} {action.quote}")
+    # With no amount or date in the answer there is nothing to compare, so the judge decides.
+    if not stated or best in stated:
+        return []
+    return [f"By your own compared values the right choice is {best}, but your answer gives something else."]
+
+
+def choice_facts(task: str, action: Action, visited_text: list[str]) -> str:
+    """List, in order, the amounts or dates on the page the choice was made from. For the judge."""
+    wanted = _wanted(task)
+    if wanted is None or not visited_text:
+        return ""
+    pick, read = wanted
+    chosen = set(read(" ".join([*(action.compared or []), action.answer or ""])))
+    # The page that shows most of the values the agent compared; the first one if several do.
+    page = max(visited_text, key=lambda text: len(chosen & set(read(text))))
+    values = sorted(set(read(page)), reverse=pick is max)
+    return ", ".join(str(value) for value in values[:40]) if len(values) > 1 else ""
+
+
 async def judge(
     llm: LLM, task: str, finish: FinishLine, action: Action, steps: list[Step], view: PageView,
-    visited_text: list[str],
+    visited_text: list[str], facts: str = "",
 ) -> Verdict:
     """Ask the judge model whether the task was really achieved."""
-    return await llm.ask(judge_messages(task, finish, action, steps, view, visited_text), Verdict)
+    return await llm.ask(judge_messages(task, finish, action, steps, view, visited_text, facts), Verdict)
 
 
 def _normalise(text: str) -> str:

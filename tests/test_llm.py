@@ -50,7 +50,7 @@ def make(*replies, **settings):
         return reply
 
     client = openai.AsyncOpenAI(
-        api_key=KEY, base_url=llm_module.BASE_URL, max_retries=0,
+        api_key=KEY, base_url="https://openrouter.ai/api/v1", max_retries=0,
         http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(handler)),
     )
     return LLM(Settings(openrouter_api_key=KEY, **settings), client), seen
@@ -179,7 +179,7 @@ async def test_hard_time_limit(monkeypatch):
         await asyncio.sleep(5)
 
     client = openai.AsyncOpenAI(
-        api_key=KEY, base_url=llm_module.BASE_URL, max_retries=0,
+        api_key=KEY, base_url="https://openrouter.ai/api/v1", max_retries=0,
         http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(never_answers)),
     )
     with pytest.raises(LLMError, match="timed out"):

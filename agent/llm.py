@@ -8,12 +8,12 @@ import openai
 from pydantic import BaseModel, ValidationError
 
 from agent.config import Settings
+from agent.models import Verdict
 
 # Stands for whichever reply type the caller asks for.
 T = TypeVar("T", bound=BaseModel)
 
 # Where to send requests, and the limits for each one.
-BASE_URL = "https://openrouter.ai/api/v1"
 TIMEOUT_SECONDS = 45
 MAX_TOKENS = 4000
 RETRY_DELAYS = (1.0, 3.0)  # seconds before the 2nd and 3rd try
@@ -72,15 +72,50 @@ class LLM:
         """Keep the settings and create the OpenRouter client."""
         self.settings = settings
         self.cost_usd = 0.0
+        self.calls = 0
+        self.escalated = False
         self._key = settings.openrouter_api_key.get_secret_value()
         if client is None:
             if not self._key:
                 raise LLMError("OPENROUTER_API_KEY is not set in .env")
             # max_retries=0: ask() does the retrying, so tries do not multiply.
             client = openai.AsyncOpenAI(
-                api_key=self._key, base_url=BASE_URL, max_retries=0, timeout=TIMEOUT_SECONDS
+                api_key=self._key, base_url=settings.llm_base_url, max_retries=0, timeout=TIMEOUT_SECONDS
             )
         self.client = client
+
+    def model_for(self, reply_type: type[BaseModel]) -> str:
+        """The judge can have its own model, and the planner moves to the fallback when it struggles."""
+        if reply_type is Verdict:
+            return self.settings.judge_model or self.settings.model
+        if self.escalated:
+            return self.settings.fallback_model or self.settings.model
+        return self.settings.model
+
+    def escalate(self) -> None:
+        """Use the fallback model from now on, if there is one."""
+        self.escalated = bool(self.settings.fallback_model)
+
+    def _cached(self, messages: list[dict]) -> list[dict]:
+        """Mark the fixed rules for caching. The last paragraph changes on every call, so it stays out."""
+        first = messages[0]
+        rules, _, changing = first["content"].rpartition("\n\n") if first["role"] == "system" else ("", "", "")
+        if not self.settings.prompt_cache or not rules:
+            return messages
+        blocks = [
+            {"type": "text", "text": rules, "cache_control": {"type": "ephemeral"}},
+            {"type": "text", "text": changing},
+        ]
+        return [{"role": "system", "content": blocks}, *messages[1:]]
+
+    def _extra(self) -> dict:
+        """Settings that only OpenRouter understands, and the thinking effort if one is set."""
+        extra: dict = {}
+        if "openrouter.ai" in self.settings.llm_base_url:
+            extra["provider"] = {"require_parameters": True}
+        if self.settings.reasoning_effort:
+            extra["reasoning"] = {"effort": self.settings.reasoning_effort}
+        return extra
 
     async def ask(self, messages: list[dict], reply_type: type[T]) -> T:
         """Return a validated reply, trying up to three times."""
@@ -89,6 +124,7 @@ class LLM:
             "type": "json_schema",
             "json_schema": {"name": reply_type.__name__, "strict": True, "schema": strict_schema(reply_type)},
         }
+        messages = self._cached(messages)
         conversation = messages
         problem = ""
         # Try up to three times, waiting a little before each retry.
@@ -96,16 +132,17 @@ class LLM:
             await asyncio.sleep(delay)
             if self.cost_usd >= self.settings.max_cost_usd:
                 raise BudgetExceeded(f"The cost limit of ${self.settings.max_cost_usd:.2f} is used up")
+            self.calls += 1
             try:
                 # A hard limit: the client's own timeout restarts whenever any bytes arrive.
                 async with asyncio.timeout(TIMEOUT_SECONDS):
                     response = await self.client.chat.completions.create(
-                        model=self.settings.model,
+                        model=self.model_for(reply_type),
                         messages=conversation,
                         response_format=response_format,
                         max_tokens=MAX_TOKENS,
                         timeout=TIMEOUT_SECONDS,
-                        extra_body={"provider": {"require_parameters": True}},
+                        extra_body=self._extra(),
                     )
             # "from None" keeps the original error, with its request headers, out of tracebacks.
             except openai.APIStatusError as err:
