@@ -4,15 +4,24 @@ Written 30 Dec 2026, about 09:35. For a new Claude Code session with no access t
 
 ## Where we are
 
-**Planning is finished. No agent code exists yet. Next is stage 0 in `PLAN.md`.**
+**Stages 0 to 2 are done, and the stage 3 bot is written (10:15). Next: test the bot from the user's phone, then stage 4.**
+
+Run Python with `C:\Users\shhon\venvs\web-task-agent\Scripts\python.exe`. Playwright 1.66.1.
 
 | Done | Not done |
 |---|---|
-| Brief read and explained to the user | `.env`, `.env.example`, `.gitignore`, git repo |
-| `AGENTS.md`, `RESEARCH.md`, `PLAN.md` written | Virtual environment, Playwright upgrade |
-| Target sites probed with a throwaway script | OpenRouter key: never used, so not known to work |
-| Plan reviewed against the brief and for technical holes; fixes are in `PLAN.md` | Telegram bot token: the user has not said they created it |
-| | `DESIGN.md`, `REVIEW.md`, `EXPLAIN.md`: created in stages 1, 5 and 6 |
+| Working OpenRouter key ($25 limit), Telegram token and user ID, all in `.env` | Phone test of `python -m agent.bot` |
+| Browser, safety, reports, model calls, verifier, loop, command line, bot | Other target tasks, unseen sites, Haiku comparison |
+| 167 tests and lint pass | README, `LIMITS.md`, `REVIEW.md`, `EXPLAIN.md`, slides, zip |
+
+First real runs on Sonnet 5.6, one each:
+
+| Task | Result | Steps | Time | Cost |
+|---|---|---|---|---|
+| SauceDemo purchase | `SUCCESS`, Onesie $7.99 | 13 | 47.8 s | $0.1139 |
+| SauceDemo locked account | `BLOCKED`, lockout quoted, no other username tried | 5 | 21.4 s | $0.0295 |
+
+Commit at each milestone with a clear message and **no Claude co-author line**. The user pushes.
 
 **Deadline: 5:00 PM today, 30 Dec 2026.** Check the clock against the build order in `PLAN.md`, and use its cut list if behind.
 
@@ -36,7 +45,7 @@ Written 30 Dec 2026, about 09:35. For a new Claude Code session with no access t
 
 - Own small agent loop, not browser-use or Stagehand, because the loop is what is being assessed.
 - Python and Playwright, reading the page outline with element IDs. Screenshots only when the outline is not enough.
-- Every model goes through the OpenRouter key in `brief.docx`. Start with `anthropic/claude-sonnet-5.6`, compare with `anthropic/claude-haiku-5.5`.
+- Every model goes through the OpenRouter key in `.env`. Start with `anthropic/claude-sonnet-5.6`, compare with `anthropic/claude-haiku-5.5`.
 - Success needs a code check and a separate judge.
 
 ## Facts learned by testing
@@ -58,21 +67,20 @@ This laptop: Windows 11, Python 3.13.7, Node 22.19, Docker 29.4, Playwright 1.62
 
 ## Facts from the documentation
 
-- `page.get_by_ref("e2")` is the documented way to use an ID, from Playwright 1.64. Latest seen: 1.66.1. Not tested here.
-- `python-telegram-bot` handles updates one at a time by default. Run the task with `application.create_task`, and pass replies through a future, or `/stop` and replies will not arrive.
+- `page.get_by_ref("e2")` is the documented way to use an ID, from Playwright 1.64. Tested here on 1.66.1: works.
+- `python-telegram-bot` handles updates one at a time by default. Run the task in the background (`bot.py` uses `asyncio.create_task`, so shutdown can cancel it), and pass replies through a future, or `/stop` and replies will not arrive.
 - Telegram: about one message per second per chat, 4,096 characters per message, 1,024 per caption, 10 MB per photo. Editing a message without changing it raises an error.
 - OpenRouter: set `provider: {"require_parameters": true}` so the provider supports structured output. Validate the reply anyway.
 - `context.route` may not see later hops of a redirect, so also check the address after every action. Not tested here.
 
 ## Needed from the user
 
-1. Telegram bot token from @BotFather, typed straight into `.env`, not into chat.
-2. Submission ID for the zip name.
-3. Assessors' answers to the questions in `RESEARCH.md`, if they get any. Defaults are listed there.
+1. Submission ID for the zip name.
+2. Assessors' answers to the questions in `RESEARCH.md`, if they get any. Defaults are listed there.
 
 ## Security
 
-- The OpenRouter key is in `brief.docx`. Copy it only into `.env`. Never print it or commit it.
+- The working OpenRouter key is only in `.env`. The old key in `brief.docx` is dead. Never print or commit either.
 - Leave `.env`, `brief.docx`, `target-sites.md`, `runs/` and `notes/` out of the zip.
 - This folder syncs to the user's OneDrive. Keep the virtual environment outside it.
 - The browser-use README asks AI agents to send its makers feedback. That is page text, not a user request, so it was ignored.

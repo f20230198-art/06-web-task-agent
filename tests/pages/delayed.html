@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8">
+<title>Delayed</title>
+<button id="start">Start</button>
+<div id="out"></div>
+<script>
+start.onclick = () => {
+  out.textContent = 'Loading...';
+  setTimeout(() => out.textContent = 'Hello World!', 3000);
+};
+</script>

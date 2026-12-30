@@ -91,6 +91,7 @@ Everything goes in a virtual environment, so the Playwright upgrade does not aff
 - Send a task as a normal message. If it has no website, the bot asks for one.
 - The task runs in the background, so `/stop` and your replies still get through while it works.
 - One progress message is updated, at most every 2 seconds. A screenshot is sent after each action that changes the page, with each question, and at the end.
+- Simple choices use buttons, such as Approve / Decline for visiting another site or placing an order. Open questions are answered by typing. Only allowed users can press them, and a button from an old question does nothing.
 - `/stop` ends the task and closes the browser.
 - A Telegram error, such as a rate limit, never stops the task.
 - One task at a time. Only the Telegram user IDs in `.env` can use it.
@@ -114,7 +115,7 @@ Each stage must run before the next one starts.
 | 0 | Setup: environment, git, `.env`, Playwright upgrade, one test call per model | Both models answer, and the snapshot purchase test passes on the new version | 10:15 |
 | 1 | `DESIGN.md` and shared types, then browser and model parts side by side | Tests pass on local pages | 11:15 |
 | 2 | Loop and verifier, run from the command line | The model itself completes the SauceDemo purchase | 12:15 |
-| 3 | Basic Telegram: task in, screenshots and result out, `/stop`, questions | It works from your phone | 13:00 |
+| 3 | Basic Telegram: task in, screenshots and result out, `/stop`, questions with buttons | It works from your phone | 13:00 |
 | 4 | All target tasks, including blocked | Each gives the right result with a report. README and `LIMITS.md` drafted | 14:00 |
 | 5 | Unseen sites, popups, model comparison, `REVIEW.md` | Results table filled with real numbers | 15:15 |
 | 6 | Slides, `EXPLAIN.md`, final README | A clean copy runs using only the README | 16:10 |

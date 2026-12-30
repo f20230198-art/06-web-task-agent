@@ -1,0 +1,112 @@
+"""Verifier tests: false claims are rejected, honest ones pass."""
+import pytest
+
+from agent.models import Action, FinishLine, PageView, Verdict
+from agent.verifier import check_evidence, judge
+
+# Made-up text of two visited pages.
+PRODUCTS = "Onesie\n$7.99\nJacket\n$49.99\nBike Light\n$9.99"
+FINAL = "Thank you for your order!\nYour order has been dispatched."
+
+
+def action(**values):
+    """Build a claim with unused fields empty."""
+    empty = dict.fromkeys(Action.model_fields)
+    return Action(**{**empty, "reason": "r", "action": "done", **values})
+
+
+def view(text=FINAL):
+    """Build a page with the given visible text."""
+    return PageView(url="http://shop.test/", title="t", outline="", text=text)
+
+
+def check(answer, quote="Thank you for your order!", compared=None, text=FINAL, visited=(PRODUCTS,)):
+    """Run the code check on a "done" claim."""
+    claim = action(answer=answer, quote=quote, compared=compared)
+    return check_evidence(claim, view(text), list(visited))
+
+
+def test_honest_done_passes():
+    """A true claim has no problems."""
+    assert check("Bought the Onesie for $7.99.", compared=["$7.99", "$49.99", "Bike Light: $9.99"]) == []
+
+
+def test_prose_answer_need_not_be_on_the_page():
+    """Ordinary words and step numbers are not treated as claims."""
+    assert check("I placed the order and the shop confirmed it.") == []
+    assert check("Done in 14 steps:\n1. Logged in\n2. Ordered (step 2) {{password2}}") == []
+
+
+def test_false_done_is_rejected():
+    """Claiming success on the wrong page fails."""
+    problems = check("Order placed.", text="Your cart\nCheckout")
+    assert problems == ["The quote is not in the visible text of the current page."]
+
+
+@pytest.mark.parametrize("quote", [None, "", "   ", "order", "Thank you for your refund!"])
+def test_bad_quotes(quote):
+    """Missing, short or invented quotes fail."""
+    assert check("ok", quote=quote)
+
+
+@pytest.mark.parametrize("page", ["$17.99", "$7.990", "$7.99.1", "1,007.99", "7,999"])
+def test_near_miss_numbers(page):
+    """A similar but different number does not count."""
+    assert check("It costs $7.99.", visited=[page])
+
+
+@pytest.mark.parametrize("page", ["Price: $7.99.", "$7.99, in stock", "(7.99)"])
+def test_exact_numbers(page):
+    """The same number next to punctuation does count."""
+    assert check("It costs $7.99.", visited=[page]) == []
+
+
+def test_quote_cannot_cut_a_number():
+    """A quote may not stop halfway through a number."""
+    assert check("ok", quote="Total: $7.99", text="Total: $7.990")
+
+
+def test_quote_ignores_spacing_case_and_curly_quotes():
+    """Small layout differences do not matter."""
+    text = "You\u2019ve  logged\u00a0into\na SECURE area!"
+    assert check("ok", quote="You've logged into a secure area!", text=text) == []
+
+
+def test_thousands_separator_and_ids():
+    """1,299 equals 1299, and IDs must match fully."""
+    assert check("Total 1299, ref INV-2024-01", visited=["Total $1,299 INV-2024-01"]) == []
+    assert check("ref INV-2024-02", visited=["INV-2024-01"])
+
+
+def test_compared_value_must_have_been_seen():
+    """Invented comparison values fail."""
+    assert check("The Onesie.", compared=["$7.99", "$5.00"])
+    assert check("The Onesie.", compared=["Backpack"])
+
+
+def test_empty_answer_and_wrong_action():
+    """No answer, or a non-final action, fails."""
+    assert check("")
+    assert check_evidence(action(action="click"), view(), [])
+
+
+def test_blocked_needs_only_the_quote():
+    """Being blocked only needs proof from the page."""
+    locked = view("Sorry, this user has been locked out.")
+    claim = action(action="blocked", quote="this user has been locked out", question="Code 999?")
+    assert check_evidence(claim, locked, []) == []
+    assert check_evidence(claim, view(), [])
+
+
+async def test_judge_asks_for_a_verdict():
+    """The judge function asks the model for a Verdict."""
+    class FakeLLM:
+        """A stand-in model that always says no."""
+        async def ask(self, messages, reply_type):
+            """Check the request and reply."""
+            assert reply_type is Verdict and messages[0]["role"] == "system"
+            return Verdict(reason="no", achieved=False)
+
+    finish = FinishLine(success_looks_like="x", start_url=None, final_step_requested=False)
+    verdict = await judge(FakeLLM(), "t", finish, action(), [], view())
+    assert verdict.achieved is False

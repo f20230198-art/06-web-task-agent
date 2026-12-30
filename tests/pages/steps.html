@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8">
+<title>Multi step</title>
+<!-- no <form> elements on purpose -->
+<div id="one">
+  <label>Name <input id="name"></label>
+  <button onclick="one.hidden = true; two.hidden = false">Next</button>
+</div>
+<div id="two" hidden>
+  <label>Colour <select id="colour"><option>Red</option><option>Blue</option></select></label>
+  <button onclick="two.hidden = true; out.textContent = 'Saved ' + document.getElementById('name').value + ', ' + colour.value">Finish</button>
+</div>
+<p id="out"></p>

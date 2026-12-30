@@ -1,0 +1,8 @@
+<!doctype html><meta charset="utf-8">
+<title>Popup</title>
+<button onclick="document.getElementById('out').textContent = 'Bought'">Buy</button>
+<p id="out"></p>
+<div id="overlay" class="offer" style="position:fixed; inset:0; background:rgba(0,0,0,.6); color:white">
+  <p>Special offer!</p>
+  <p style="cursor:pointer" onclick="document.getElementById('overlay').remove()">Close</p>
+</div>

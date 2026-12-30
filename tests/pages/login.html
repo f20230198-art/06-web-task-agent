@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8">
+<title>Login</title>
+<p>Accepted usernames: standard_user, problem_user</p>
+<p>Password for all users: page_sauce</p>
+<form onsubmit="out.textContent = 'Sorry, this user has been locked out.'; return false">
+  <label>Your name <input id="user" aria-label="Username"></label>
+  <input aria-label="Password" type="password">
+  <button>Login</button>
+</form>
+<p id="out"></p>
+<input aria-label="Search">

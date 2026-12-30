@@ -23,6 +23,7 @@ These are the source of truth. Read them before working and keep them up to date
 - Use parameterized queries only.
 - Treat all LLM output as untrusted.
 - Show clear error messages without stack traces.
+- Give every code block one short, plain comment saying what it does.
 
 ## Commands
 Planned; confirm each one when the code exists. Run them inside the virtual environment.
