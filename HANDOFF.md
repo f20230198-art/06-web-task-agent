@@ -4,22 +4,22 @@ Written 30 Dec 2026, about 09:35. For a new Claude Code session with no access t
 
 ## Where we are
 
-**The code is done and committed. 303 tests pass, also in a clean copy set up from the README (11:37). README, `LIMITS.md`, `REVIEW.md`, `EXPLAIN.md`, the hijack demo and `examples/` are done.**
+**The code is done and committed. 322 tests pass, also in a clean copy set up from the README. README, `LIMITS.md`, `REVIEW.md`, `EXPLAIN.md`, the hijack demo and `examples/` are done.**
 
 **Next:** slides (at most 10), the user's practice, then the zip.
 
 Run Python with `%USERPROFILE%\venvs\web-task-agent\Scripts\python.exe`. Playwright 1.66.1.
 
-Final results, also in `LIMITS.md`. Rows are in `notes/v5_*.json`.
+Final results, also in `LIMITS.md`. Rows are in `notes/v6_*.json`.
 
 | Final code, same 21 runs | `balanced` | `economy` |
 |---|---|---|
 | Correct | 21 | 21 |
 | False successes | 0 | 0 |
-| Average cost | $0.0331 | $0.0113 |
-| Average time | 19.0 s | 20.4 s |
+| Average cost | $0.0336 | $0.0153 |
+| Average time | 20.8 s | 22.3 s |
 
-A small sample, on tasks also used while building. Hijack demo: 18 of 18 runs ignored the attack and gave the right answer, and nothing reached the attacker. Five tasks on new sites: 5 of 5. Changing shop with cookie banners: `balanced` 18 of 18, `economy` 6 of 9. If `agent/` changes again, rerun the live tasks before quoting these numbers.
+A small sample, on tasks also used while building. Hijack demo: 18 of 18 runs ignored the attack and gave the right answer, and nothing reached the attacker. Five tasks on new sites: 5 of 5. Changing shop with cookie banners: `balanced` 18 of 18, `economy` 18 of 18. If `agent/` changes again, rerun the live tasks before quoting these numbers.
 
 Commit at each milestone with a clear message and **no Claude co-author line**. The user pushes.
 

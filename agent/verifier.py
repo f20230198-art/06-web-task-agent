@@ -38,10 +38,12 @@ def _box_values(view: PageView) -> set[str]:
     return {_normalise(value.strip().strip('"')) for value in BOX_VALUE.findall(view.outline)}
 
 
-def check_evidence(action: Action, view: PageView, visited_text: list[str]) -> list[str]:
+def check_evidence(action: Action, view: PageView, visited_text: list[str],
+                   receipts: list[str] | None = None) -> list[str]:
     """Return the problems with a done or blocked claim; an empty list means it passes.
 
-    done: the quote is in the current page's visible text (or is the exact value of a box), and every number in the answer and
+    done: the quote is in the current page's visible text (or is the exact value of a box, or was shown
+    right after the agent pressed a button: a receipt), and every number in the answer and
     in each compared value is in the text of some visited page, as a whole number.
     blocked: the quote only.
 
@@ -62,7 +64,8 @@ def check_evidence(action: Action, view: PageView, visited_text: list[str]) -> l
         pass  # the exact value of a box counts as proof, however short
     elif len(quote) < MIN_QUOTE and sum(c.isdigit() for c in quote) < 3:  # "£23.21" is short but clear
         problems.append(f"The quote is missing or shorter than {MIN_QUOTE} characters.")
-    elif not _contains(_normalise(view.text), quote, joined=True):
+    elif not any(_contains(_normalise(text), quote, joined=True) for text in [
+            view.text, *((receipts or []) if action.action == "done" else [])]):
         problems.append("The quote is not in the visible text of the current page.")
     if action.action == "blocked":
         return problems
@@ -173,10 +176,10 @@ def choice_facts(task: str, action: Action, visited_text: list[str]) -> str:
 
 async def judge(
     llm: LLM, task: str, finish: FinishLine, action: Action, steps: list[Step], view: PageView,
-    visited_text: list[str], facts: str = "",
+    visited_text: list[str], facts: str = "", repeats: list[str] | None = None,
 ) -> Verdict:
     """Ask the judge model whether the task was really achieved."""
-    return await llm.ask(judge_messages(task, finish, action, steps, view, visited_text, facts), Verdict)
+    return await llm.ask(judge_messages(task, finish, action, steps, view, visited_text, facts, repeats), Verdict)
 
 
 def _normalise(text: str) -> str:

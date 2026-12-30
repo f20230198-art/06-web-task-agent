@@ -6,10 +6,10 @@
     "answer": "The revealed text is \"Hello World!\"",
     "evidence": "Hello World!",
     "steps": 4,
-    "seconds": 15.7,
-    "cost_usd": 0.014407,
+    "seconds": 16.6,
+    "cost_usd": 0.0139254,
     "model": "anthropic/claude-sonnet-5.6, google/gemini-4-hydrogen (judge)",
-    "report_dir": "20261230-114530-on-https-the-internet-herokuapp-com-dyna"
+    "report_dir": "20261230-120328-on-https-the-internet-herokuapp-com-dyna"
   },
   "steps": [
     {
@@ -35,7 +35,7 @@
     {
       "number": 2,
       "action": {
-        "reason": "Start the dynamic loading.",
+        "reason": "Click Start to begin loading the content.",
         "action": "click",
         "ref": "e12",
         "text": null,
@@ -55,7 +55,7 @@
     {
       "number": 3,
       "action": {
-        "reason": "The page shows Loading..., so wait for the content to appear.",
+        "reason": "The page still shows Loading, so wait for the content to appear.",
         "action": "wait",
         "ref": null,
         "text": null,
@@ -70,12 +70,12 @@
       "note": "the page changed",
       "url": "https://the-internet.herokuapp.com/dynamic_loading/2",
       "screenshot": "step-03.png",
-      "seconds": 3.7
+      "seconds": 3.1
     },
     {
       "number": 4,
       "action": {
-        "reason": "The loading finished and the revealed heading is visible.",
+        "reason": "The loaded content is now visible after clicking Start.",
         "action": "done",
         "ref": null,
         "text": null,

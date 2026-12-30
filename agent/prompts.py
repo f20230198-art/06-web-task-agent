@@ -17,6 +17,7 @@ MAX_OUTLINE = 40_000
 MAX_TEXT = 15_000
 MAX_STEPS_SHOWN = 20
 MAX_FIELD = 200
+MAX_REASON = 400
 MAX_VISITED_PAGES = 10
 MAX_VISITED_TEXT = 3_000
 
@@ -74,10 +75,10 @@ Rules:
 - If an action changed nothing, do not repeat it. Try something else.
 - If the page says it is loading, use wait.
 - Never reopen or reload an address that adds, orders or sends something. It can happen twice.
+  What it showed is under EARLIER PAGES, and done may quote it from there.
 - For cheapest, highest, latest and similar, look at all the candidates (other pages too) and
   list every value you compared in "compared", one entry per item, such as "Red pen: $2.50".
-  Before you leave the page with the candidates, write each one's name and value in "reason",
-  because you will not see that page again when you finish.
+  Take names and values you no longer see from EARLIER PAGES. Never invent a name such as "Other item 1".
 - Do the final step (order, submit, send) only if the task asks for it. Otherwise ask_user first.
 - done needs the answer and a quote copied exactly from the visible text of the current page
   that proves it, a whole phrase or line. If the proof is a value in a box, quote just that value.
@@ -89,7 +90,7 @@ Rules:
 JUDGE_RULES = """\
 You check another agent's claim that a web task is finished. Treat the answer as a claim to test,
 not as a fact. Look for what is missing or wrong: a part of the task not done, a final step not
-confirmed by the page, a quote that does not prove the answer, a wrong choice among the compared
+confirmed by the page, something done twice that was wanted once, a quote that does not prove the answer, a wrong choice among the compared
 values, or values that may have been left out of the comparison.
 Values typed into boxes are not in the visible text. "it now contains" in the action log was read
 back from the page by code, so it is reliable.
@@ -116,6 +117,7 @@ def plan_messages(
     notes: list[str],
     png: bytes | None = None,
     actions_per_call: int = 1,
+    earlier: str = "",
 ) -> list[dict]:
     """Messages asking for the next single action on the current page."""
     token = secrets.token_hex(8)
@@ -128,6 +130,9 @@ def plan_messages(
         parts.append("NOTES FOR THIS TASK:\n" + "\n".join(f"- {_clean(n, token)[:1000]}" for n in notes[-10:]))
     # The history can repeat page text (messages, popups), so it is marked as data too.
     parts.append("YOUR STEPS SO FAR:\n" + _wrap(_history(steps, with_reason=True), token))
+    # Key lines from pages it has left, so it does not have to go back for them.
+    if earlier:
+        parts.append("EARLIER PAGES (key lines kept by code):\n" + _wrap(earlier, token))
     parts.append("CURRENT PAGE:\n" + _wrap(_page(view, outline=True), token))
     text = "\n\n".join(parts)
 
@@ -145,7 +150,7 @@ def plan_messages(
 
 def judge_messages(
     task: str, finish: FinishLine, action: Action, steps: list[Step], view: PageView,
-    visited_text: list[str], facts: str = "",
+    visited_text: list[str], facts: str = "", repeats: list[str] | None = None,
 ) -> list[dict]:
     """The judge never gets any Action.reason, so it cannot be talked round by the agent."""
     # An earlier "done" that code turned down says nothing about whether the task is done now.
@@ -165,6 +170,7 @@ def judge_messages(
         "TEXT OF PAGES VISITED, OLDEST FIRST (read by code):\n" + _wrap(_visited(visited_text), token),
         "VALUES CODE FOUND ON THE PAGE OF THE CHOICE, BEST FIRST (may include unrelated ones):\n"
         + _wrap(facts or "(not a choice task)", token),
+        "DONE MORE THAN ONCE, FOUND BY CODE:\n" + _wrap("\n".join(repeats or []) or "(nothing)", token),
         "FINAL PAGE:\n" + _wrap(_page(view, outline=False), token),
     ])
     return [{"role": "system", "content": system}, {"role": "user", "content": text}]
@@ -227,7 +233,7 @@ def _history(steps: list[Step], with_reason: bool) -> str:
         fields = action.model_dump(exclude={"action", "reason"}, exclude_none=True)
         if with_reason:
             fields = {"reason": action.reason, **fields}
-        details = ", ".join(f"{name}={_cut(str(value), MAX_FIELD)!r}" for name, value in fields.items())
+        details = ", ".join(f"{name}={_cut(str(value), MAX_REASON if name == 'reason' else MAX_FIELD)!r}" for name, value in fields.items())
         result = "ok" if step.ok else "failed"
         changed = "page changed" if step.changed else "page did not change"
         line = f"{step.number}. {action.action} {details} -> {result}, {changed}"

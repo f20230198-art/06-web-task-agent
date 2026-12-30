@@ -38,7 +38,17 @@ class Browser:
     async def __aenter__(self) / __aexit__(...)
     async def perceive(self) -> PageView                # settles, at most 2 s; masked
     async def act(self, action: Action, accept_dialog: bool = False) -> ActResult   # never raises for page problems
+    async def item_around(self, ref: str) -> str | None # what a button belongs to, such as one product
     async def screenshot(self) -> bytes                 # PNG, password boxes hidden
+
+# memory.py: pure notes, no browser and no model
+class Memory:
+    def __init__(self, task: str) -> None
+    def saw(self, view: PageView) -> None               # keeps the key lines of a page
+    def facts(self, view: PageView) -> str              # key lines of other pages, for the planner
+    def repeat_warning(self, action, label, item, url) -> str | None
+    def did(self, action, label, item, before, after) -> None
+    def repeats(self) -> list[str]                      # done more than once, for the judge
 
 # report.py
 class RunReport:

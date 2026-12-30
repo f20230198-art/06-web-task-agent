@@ -159,6 +159,20 @@ def _explain(error: Exception) -> str:
     return re.sub(r"^\w+\.\w+: ", "", first_line)[:200] or "the browser could not do that"
 
 
+# The words around a button, such as the product's name and price. Null if other buttons there read the same,
+# because then it is not clear which item this one is for. The order of the words is ignored.
+ITEM_JS = """button => {
+    const own = button.innerText.trim(), same = 'button, a, [role=button], input[type=submit]';
+    for (let box = button.parentElement; box && box !== document.body; box = box.parentElement) {
+        const twins = [...box.querySelectorAll(same)].filter(other => other.innerText.trim() === own);
+        if (twins.length > 1) return null;
+        const words = box.innerText.replace(own, ' ').split(/\\s+/).filter(Boolean);
+        if (words.length) return words.sort().join(' ').slice(0, 200);
+    }
+    return null;
+}"""
+
+
 class Browser:
     """A fresh browser for one task. Use with "async with" so it is always closed."""
 
@@ -463,6 +477,14 @@ class Browser:
             return await self.page.screenshot(type="png", mask=covered, timeout=10000)
         except BROWSER_ERRORS:
             return b""
+
+    async def item_around(self, ref: str) -> str | None:
+        """What a button belongs to, such as one product in a list. None if that is not clear."""
+        try:
+            item = await self.page.get_by_ref(ref).evaluate(ITEM_JS, timeout=1000)
+        except BROWSER_ERRORS:
+            return None
+        return self.vault.mask(item) if item else None
 
     # --- acting ---
 

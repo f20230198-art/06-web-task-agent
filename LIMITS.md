@@ -8,8 +8,8 @@ Real runs on 30 Dec 2026 on the final code, graded by code against known answers
 |---|---|---|
 | Correct | 21 of 21 | 21 of 21 |
 | False successes | 0 | 0 |
-| Average cost per task | $0.0331 | $0.0113 |
-| Average time per task | 19.0 s | 20.4 s |
+| Average cost per task | $0.0336 | $0.0153 |
+| Average time per task | 20.8 s | 22.3 s |
 
 For comparison, older code on the same tasks:
 
@@ -20,8 +20,8 @@ For comparison, older code on the same tasks:
 
 - These 21 were also used while building, to find and fix problems, so they are no longer unseen.
 - **New sites:** five tasks on pages the agent had never been tried on (a shop, a country list, an order form, Wikipedia, a CAPTCHA page) were all correct on the first try with `balanced`, and again after the last change.
-- **Changing pages:** `tests/changing_shop.py` is a local shop whose layout, order, button words and element names change on every load, behind three kinds of cookie banner and a pop-up. `balanced`: 18 of 18. `economy`: 6 of 9. Of the three misses, two stopped and asked, and one put the item in the basket twice and still reported `SUCCESS`.
-- An earlier version of `balanced` also added an item twice once (8 of 9), by reopening the "add to basket" address. The instructions now forbid that, but code does not enforce it.
+- **Changing pages:** `tests/changing_shop.py` is a local shop whose layout, order, button words and element names change on every load, behind three kinds of cookie banner and a pop-up. `balanced`: 18 of 18. `economy`: 18 of 18.
+- That shop found a real fault: before the fix, `economy` got 6 of 9 and `balanced` 8 of 9, and both once put an item in the basket twice and still reported `SUCCESS`. Now code warns, then asks you, before the same button is pressed again for the same item or its result page is reopened.
 - Haiku alone failed mostly by stopping to ask for something it could have worked out, such as splitting "Test User" into two names.
 
 It works best on ordinary pages with labelled buttons, links, forms and tables.
@@ -32,6 +32,9 @@ It works best on ordinary pages with labelled buttons, links, forms and tables.
 - The code check shows that the quote and the numbers were seen, not that they are the right ones. A number seen on any visited page counts, and so does a value of yours that was typed into a box. Words without digits in the answer are not checked.
 - "Cheapest" or "latest" is worked out again in code only when each compared item holds exactly one price (with a currency sign or code) or one clear date, the task asks in one direction, and it adds no condition such as "second", "in stock", "under" or a rating. The model chooses which items to compare. In other cases only the judge checks.
 - The judge is a model from another company, and it can still be wrong. In a test run with an OpenAI judge, it accepted "login failed" as success once in 21 runs. The prompts were then changed to say that a reported failure is not success.
+
+- Repeated actions are noticed only when the first press led to a new address and it is clear which item the button belongs to. An "add" that stays on the same page can still happen twice, and so can going back in the browser history. Words such as "two" or "each" in the task switch the check off.
+- `done` may quote the page shown right after a button was pressed, even if the agent has left it. If that result was undone later, only the judge can notice.
 
 **Pages**
 - No CAPTCHA solving.
@@ -65,7 +68,7 @@ It works best on ordinary pages with labelled buttons, links, forms and tables.
 ## What to harden next, most important first
 
 1. Check every request that carries a password against that password's own site, including requests made by scripts.
-2. Stop an action from being repeated by code, not only by instruction. Ask for approval based on what an action does (any form submission), not on button words, and re-read the element just before clicking.
+2. Ask for approval based on what an action does (any form submission), not on button words, and re-read the element just before clicking.
 3. Tie evidence to the right place: require each value to come from a named page and element.
 4. Add a daily spending cap and a list of sites a user may start on.
 5. Ask for passwords separately instead of spotting them in free text.

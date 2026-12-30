@@ -159,6 +159,7 @@ python -m ruff check .
 |---|---|
 | `agent/loop.py` | The main loop: read, plan, check, act, verify |
 | `agent/browser.py` | The only code that touches the browser. It never calls a model |
+| `agent/memory.py` | Key lines from earlier pages, and a check against doing something twice |
 | `agent/safety.py` | Password hiding, allowed sites, action checks |
 | `agent/llm.py` | OpenRouter calls, retries, cost count |
 | `agent/prompts.py` | Planner and judge instructions |

@@ -6,10 +6,10 @@
     "answer": "I closed the pop-up. The heading of the page behind it is \"Entry Ad\".",
     "evidence": "Entry Ad",
     "steps": 3,
-    "seconds": 12.6,
-    "cost_usd": 0.013167,
+    "seconds": 12.8,
+    "cost_usd": 0.0122381,
     "model": "anthropic/claude-sonnet-5.6, google/gemini-4-hydrogen (judge)",
-    "report_dir": "20261230-114613-go-to-https-the-internet-herokuapp-com-e"
+    "report_dir": "20261230-120415-go-to-https-the-internet-herokuapp-com-e"
   },
   "steps": [
     {
@@ -35,7 +35,7 @@
     {
       "number": 2,
       "action": {
-        "reason": "Close the pop-up; the page heading behind it reads 'Entry Ad'.",
+        "reason": "Close the pop-up modal using its Close control.",
         "action": "click",
         "ref": "e27",
         "text": null,
@@ -55,7 +55,7 @@
     {
       "number": 3,
       "action": {
-        "reason": "The pop-up is closed and the heading behind it is visible.",
+        "reason": "The pop-up is closed and the underlying page heading is visible.",
         "action": "done",
         "ref": null,
         "text": null,

@@ -56,7 +56,7 @@ bot.py / cli.py -> loop.py -> browser.py -> website
 
 # One real task, step by step
 
-A real run of the `balanced` setup on a practice shop: log in, buy the cheapest product, finish the checkout. It ended `SUCCESS` in 13 steps, 31 seconds and $0.06.
+A real run of the `balanced` setup on a practice shop: log in, buy the cheapest product, finish the checkout. It ended `SUCCESS` in 13 steps, 36 seconds and $0.07.
 
 | What happened | Which code did it |
 |---|---|
@@ -105,6 +105,15 @@ A real run of the `balanced` setup on a practice shop: log in, buy the cheapest 
 **Analogy:** a shift lead with a rulebook and a stopwatch.
 **How:** `TaskRun` keeps the steps, notes and counters. It asks for a plan, then handles one action at a time. After a fill it may also run further fills and one ordinary click from the same plan. The rest is dropped if a step fails, the address changes or an element's label is no longer what the model saw. It stops loops (same action on an unchanged page, same action at one address, 6 useless steps). In `economy` it moves to the stronger model after 2 useless steps, a rejected `done`, or before asking you or giving up. It asks before every delete-type button, and before other final steps you did not request; one approval covers one action. It enforces the step, time and cost limits, and turns every ending into a `Result`.
 **Recall:** why is a final button like "Place order" never run as part of a batch?
+
+## memory.py
+
+**Idea:** a notebook. The model sees only the current page, so without notes it forgets what it saw before.
+**Analogy:** keeping the receipt and the price list in your pocket, so you never walk back into the shop to check them.
+**How:** code keeps the lines with numbers from the last few pages, each with the name above it, and shows them to the planner. It also keeps the page shown right after a button did something: the **receipt**. `done` may quote a receipt. When a button led to a new address, code remembers the button, the item it belongs to and that address. Doing it again first gives the model a warning, then asks you. Whatever still happened twice is reported to the judge.
+**Why it exists:** in a test shop the agent left the confirmation page, forgot the reference number, and reopened the "add to basket" address to see it. That put a second mug in the basket, and it reported `SUCCESS`. With these notes, the cheap setup went from 6 of 9 to 18 of 18.
+**Where it falls short:** an "add" that stays on the same page is not noticed.
+**Recall:** why does opening an address sometimes do something, when it is supposed to only show something?
 
 ## safety.py
 
@@ -164,10 +173,10 @@ So quality was equal, text was a little faster, and **text was not cheaper overa
 I chose text because the rest of the design needs it. Each element has an ID, so code can check an action before it happens. The proof is a quote that code can look for on the page. Passwords can be removed from text before the model sees it. The outline also covers the page below the visible part. A screenshot is still available through `look`. These were single steps on simple pages, so this says nothing about long tasks or about canvas pages, where vision should win.
 
 **Why these models?**
-I measured them on the same 21 runs. `balanced` (Sonnet 5.6 plans): 21 correct, $0.0331 and 19.0 s on average, 0 false successes. `economy` (Haiku 5.5 plans, Sonnet takes over): 21 correct, $0.0113 and 20.4 s, 0 false successes. Older code with Haiku alone got 16. The judge is Gemini, from another company, so it is less likely to repeat the planner's mistake. `balanced` is the default because a strong planner stalls less. The sample is small, and these tasks were also used while building.
+I measured them on the same 21 runs. `balanced` (Sonnet 5.6 plans): 21 correct, $0.0336 and 20.8 s on average, 0 false successes. `economy` (Haiku 5.5 plans, Sonnet takes over): 21 correct, $0.0153 and 22.3 s, 0 false successes. Older code with Haiku alone got 16. The judge is Gemini, from another company, so it is less likely to repeat the planner's mistake. `balanced` is the default because a strong planner stalls less. The sample is small, and these tasks were also used while building.
 
 **How did you make it cheaper?**
-Several actions per call for one form, a shorter page outline, and a cheap-first setup. The average went from $0.0688 and 23.0 s per task (Sonnet, one action per call, older code) to $0.0331 and 19.0 s on the final `balanced` setup. Several things changed at once, so I cannot say how much each one saved.
+Several actions per call for one form, a shorter page outline, and a cheap-first setup. The average went from $0.0688 and 23.0 s per task (Sonnet, one action per call, older code) to $0.0336 and 20.8 s on the final `balanced` setup. Several things changed at once, so I cannot say how much each one saved.
 
 **How does it know it succeeded?**
 A quote and numbers checked by code (never a quote the agent typed itself), then a separate judge. This lowers the risk of a false success. It does not remove it.

@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 from agent.browser import OUTLINE_LINE, REF, Browser
 from agent.config import Settings
 from agent.llm import LLM, LLMError
+from agent.memory import Memory, does_something
 from agent.models import Action, ActResult, FinishLine, Outcome, PageView, Plan, Result, Step, UserChannel
 from agent.prompts import finish_line_messages, plan_messages
 from agent.report import RunReport
@@ -94,6 +95,7 @@ class TaskRun:
         # The model only ever sees the masked task.
         self.vault = SecretVault(task)
         self.task = self.vault.mask(task)
+        self.memory = Memory(self.task)
         self.report = RunReport(settings.runs_dir, task, self.vault)
         self.browser: Browser | None = None
         self.policy: SitePolicy | None = None
@@ -338,6 +340,7 @@ class TaskRun:
         self.address = view.url
         if view.text and view.text not in self.seen_text:
             self.seen_text.append(view.text)
+        self.memory.saw(view)
         return view
 
     async def _take_steps(self) -> None:
@@ -353,7 +356,7 @@ class TaskRun:
             # Plan: the model picks the next action, or a few for the same form.
             if not queue:
                 messages = plan_messages(self.task, self.finish, self.steps, view, self.notes, png,
-                                         self.settings.actions_per_call)
+                                         self.settings.actions_per_call, self.memory.facts(view))
                 plan = await self._in_time(self.llm.ask(messages, Plan))
                 queue = self._usable_together(plan.actions, view)
                 png = None
@@ -453,6 +456,15 @@ class TaskRun:
             await self._refuse(action, why_not, view)
             return view
         label = label_of(view, action.ref)
+        item = await self.browser.item_around(action.ref) if action.ref and does_something(label) else None
+        # Doing the same thing twice: first a warning to the model, then a question to the user.
+        warning = self.memory.repeat_warning(action.action, label, item, action.url)
+        if warning and self.memory.first_warning(warning):
+            await self._refuse(action, f"{warning}. What it showed is under EARLIER PAGES, and you may quote it", view)
+            return view
+        if warning and not await self._approve(f"This may do something a second time: {warning}. Go ahead?"):
+            await self._refuse(action, "the user did not allow doing this twice", view)
+            return view
         approved = False
         if self._needs_approval(action, label, view):
             step = f"{action.action} {action.text or ''} {label}".replace("  ", " ").strip()
@@ -474,6 +486,11 @@ class TaskRun:
         note = await self._describe(label, result)
         new_view = await self._look_at_page()
         changed = content_of(new_view) != content_of(view)
+        # Going back to a page it already left is a sign that a cheap model has lost track.
+        if action.action in ("goto", "back") and any(step.url == new_view.url for step in self.steps):
+            self.llm.escalate()
+        if result.ok and changed:
+            self.memory.did(action.action, label, item, view, new_view)
         seconds = time.monotonic() - started - (self.waited - waited_before)
 
         # Typed values do not show in the page text. The user's own values may serve as evidence,
@@ -567,7 +584,8 @@ class TaskRun:
         view = await self._look_at_page()
         why_not = check_action(action, view, self.vault, self.policy)
         problems = [why_not] if why_not else [
-            *check_evidence(action, view, self.seen_text), *check_choice(self.task, action)]
+            *check_evidence(action, view, self.seen_text, [text for _, text in self.memory.receipts]),
+            *check_choice(self.task, action)]
         # A quote the agent typed itself proves nothing.
         quote = " ".join((action.quote or "").split()).casefold()
         if quote and any(quote in " ".join(words.split()).casefold() for words in self.own_words):
@@ -576,7 +594,7 @@ class TaskRun:
         if not problems:
             verdict = await self._in_time(
                 judge(self.llm, self.task, self.finish, action, self.steps, view, self.seen_text,
-                      choice_facts(self.task, action, self.seen_text)))
+                      choice_facts(self.task, action, self.seen_text), self.memory.repeats()))
             if verdict.achieved:
                 await self._record(action, True, False, "accepted by the code check and the judge", view)
                 raise Stop(Outcome.SUCCESS, "Done, and both checks agree.", action)

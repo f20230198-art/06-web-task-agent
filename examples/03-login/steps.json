@@ -3,13 +3,13 @@
   "result": {
     "outcome": "SUCCESS",
     "summary": "Done, and both checks agree.",
-    "answer": "Sign-in as tomsmith succeeded and I reached the Secure Area (https://the-internet.herokuapp.com/secure). The page shows the heading \"Secure Area\", the banner \"You logged into a secure area!\", \"Logged in as tomsmith\" and a Logout button.",
+    "answer": "Signing in as tomsmith worked: you reached the Secure Area (https://the-internet.herokuapp.com/secure), which shows \"You logged into a secure area!\" and a Logout link.",
     "evidence": "You logged into a secure area!",
     "steps": 5,
-    "seconds": 16.2,
-    "cost_usd": 0.015449,
+    "seconds": 16.8,
+    "cost_usd": 0.0167101,
     "model": "anthropic/claude-sonnet-5.6, google/gemini-4-hydrogen (judge)",
-    "report_dir": "20261230-114526-go-to-https-the-internet-herokuapp-com-l"
+    "report_dir": "20261230-120327-go-to-https-the-internet-herokuapp-com-l"
   },
   "steps": [
     {
@@ -35,7 +35,7 @@
     {
       "number": 2,
       "action": {
-        "reason": "Enter the given username.",
+        "reason": "Enter the username given by the user.",
         "action": "fill",
         "ref": "e17",
         "text": "tomsmith",
@@ -55,7 +55,7 @@
     {
       "number": 3,
       "action": {
-        "reason": "Enter the given password.",
+        "reason": "Enter the password placeholder as given.",
         "action": "fill",
         "ref": "e21",
         "text": "{{password}}",
@@ -90,18 +90,18 @@
       "note": "button \"\uf090 Login\"",
       "url": "https://the-internet.herokuapp.com/secure",
       "screenshot": "step-04.png",
-      "seconds": 3.0
+      "seconds": 4.2
     },
     {
       "number": 5,
       "action": {
-        "reason": "The secure area is shown with the success banner and Logout link.",
+        "reason": "The Secure Area page is shown with the success message.",
         "action": "done",
         "ref": null,
         "text": null,
         "url": null,
         "question": null,
-        "answer": "Sign-in as tomsmith succeeded and I reached the Secure Area (https://the-internet.herokuapp.com/secure). The page shows the heading \"Secure Area\", the banner \"You logged into a secure area!\", \"Logged in as tomsmith\" and a Logout button.",
+        "answer": "Signing in as tomsmith worked: you reached the Secure Area (https://the-internet.herokuapp.com/secure), which shows \"You logged into a secure area!\" and a Logout link.",
         "quote": "You logged into a secure area!",
         "compared": null
       },

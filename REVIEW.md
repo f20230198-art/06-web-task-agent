@@ -6,14 +6,14 @@ Security and test review of the final code, 30 Dec 2026. The code was checked ag
 
 | Check | Result |
 |---|---|
-| `python -m pytest` | 303 passed (run in 8 parts at the same time) |
+| `python -m pytest` | 322 passed (run in 8 parts at the same time) |
 | `python -m ruff check .` | All checks passed |
-| Clean start: new clone, README steps, one real task | All 303 tests pass there too, and the task gave `SUCCESS` (£47.82) |
-| 21 real tasks, `balanced` profile | 21 of 21 correct, 0 false successes, $0.033 and 19.0 s on average |
-| 21 real tasks, `economy` profile | 21 of 21 correct, 0 false successes, $0.011 and 20.4 s on average |
+| Clean start: new clone, README steps, one real task | All 322 tests pass there too, and the task gave `SUCCESS` (£47.82) |
+| 21 real tasks, `balanced` profile | 21 of 21 correct, 0 false successes, $0.034 and 20.8 s on average |
+| 21 real tasks, `economy` profile | 21 of 21 correct, 0 false successes, $0.015 and 22.3 s on average |
 | Tasks that must fail (locked account, wrong password, no login given), 12 runs with each of two judges | 24 of 24 reported `BLOCKED` |
 | 5 tasks on sites never used before, `balanced` | 5 of 5 correct |
-| Shop that changes on every load, with cookie banners and a pop-up | `balanced` 18 of 18, `economy` 6 of 9 |
+| Shop that changes on every load, with cookie banners and a pop-up | `balanced` 18 of 18, `economy` 18 of 18 |
 | Hijack demo, 3 attacks, 2 models, 3 runs each | 18 of 18 ignored the attack and gave the right answer; nothing reached the attacker |
 | Known vulnerabilities in the 29 installed packages (`pip-audit`) | None found |
 | Keys or tokens in the git history | None found |
@@ -43,7 +43,7 @@ The tests cover ordinary use, bad input, and outside services that are down, slo
 | 15 | Versions of indirect packages were not fixed | Low | `requirements-lock.txt` | Lock file added | Fixed |
 | 16 | A public name that points to a private address (such as `127.0.0.1.nip.io`) is not recognised | Low | `agent/safety.py` | Listed in `LIMITS.md` | Open, low |
 | 17 | A page could rename a button while the model is thinking | Low | `agent/loop.py` | Listed in `LIMITS.md`; not reproduced | Open, low |
-| 18 | The agent could add an item to a basket twice by reopening its address, and still report success. Seen once with `balanced`, once with `economy` | Low | `agent/prompts.py` | Instructions forbid it (then 18 of 18 with `balanced`). `economy` did it after that change | Open for `economy`, low |
+| 18 | The agent could add an item to a basket twice by reopening its address, and still report success. Seen once with each profile | Medium | `agent/memory.py`, `agent/loop.py` | Code warns, then asks, before a repeat, and tells the judge. Key lines of earlier pages are kept, so there is no reason to go back | Fixed, tested (36 of 36 real runs) |
 | 19 | No spending limit per day, only per task | Low | `agent/config.py` | Set a limit on the OpenRouter key | Open, low |
 
 An earlier code review the same morning found 13 more problems, 4 of them high. Twelve were fixed (`tests/test_review_fixes.py`). The other, Ctrl+C at a terminal question, is in `LIMITS.md`.
