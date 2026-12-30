@@ -110,3 +110,19 @@ async def test_judge_asks_for_a_verdict():
     finish = FinishLine(success_looks_like="x", start_url=None, final_step_requested=False)
     verdict = await judge(FakeLLM(), "t", finish, action(), [], view())
     assert verdict.achieved is False
+
+
+def test_exact_box_value_is_accepted_as_proof():
+    """A typed number is proved by the box that holds it, and only by the whole value."""
+    view = PageView(url="u", title="t", text="Number", outline='- spinbutton "Amount" [active] [ref=e13]: "4271"')
+    claim = dict.fromkeys(["ref", "text", "url", "question", "compared"])
+    good = Action(reason="r", action="done", answer="It holds 4271", quote="4271", **claim)
+    assert check_evidence(good, view, ["4271"]) == []
+    assert check_evidence(good.model_copy(update={"quote": "427"}), view, ["4271"])
+
+
+def test_page_text_cannot_pose_as_a_box_value():
+    """A short piece of ordinary text is still not enough."""
+    view = PageView(url="u", title="t", text="Paid", outline="- paragraph [ref=e2]: Paid")
+    claim = dict.fromkeys(["ref", "text", "url", "question", "compared"])
+    assert check_evidence(Action(reason="r", action="done", answer="ok", quote="Paid", **claim), view, [])

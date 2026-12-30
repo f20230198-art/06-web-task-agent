@@ -28,10 +28,19 @@ NOT_CLAIMS = [
 ]
 
 
+# A box in the page outline together with the value it holds now.
+BOX_VALUE = re.compile(r"(?m)^ *- '?(?:textbox|searchbox|combobox|spinbutton)\b.*\[ref=\w+\][^:\n]*: (.+)$")
+
+
+def _box_values(view: PageView) -> set[str]:
+    """The values now held by the page's boxes, which its visible text leaves out."""
+    return {_normalise(value.strip().strip('"')) for value in BOX_VALUE.findall(view.outline)}
+
+
 def check_evidence(action: Action, view: PageView, visited_text: list[str]) -> list[str]:
     """Return the problems with a done or blocked claim; an empty list means it passes.
 
-    done: the quote is in the current page's visible text, and every number in the answer and
+    done: the quote is in the current page's visible text (or is the exact value of a box), and every number in the answer and
     in each compared value is in the text of some visited page, as a whole number.
     blocked: the quote only.
 
@@ -48,7 +57,9 @@ def check_evidence(action: Action, view: PageView, visited_text: list[str]) -> l
 
     # The quote must be long enough and really on the current page.
     quote = _normalise(action.quote or "")
-    if len(quote) < MIN_QUOTE:
+    if quote and quote in _box_values(view):
+        pass  # the exact value of a box counts as proof, however short
+    elif len(quote) < MIN_QUOTE:
         problems.append(f"The quote is missing or shorter than {MIN_QUOTE} characters.")
     elif not _contains(_normalise(view.text), quote):
         problems.append("The quote is not in the visible text of the current page.")

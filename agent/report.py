@@ -23,10 +23,13 @@ class RunReport:
         self.path = Path(runs_dir) / name
         # Add a number if the folder name is already taken.
         number = 1
-        while self.path.exists():
-            number += 1
-            self.path = Path(runs_dir) / f"{name}-{number}"
-        self.path.mkdir(parents=True)
+        while True:
+            try:
+                self.path.mkdir(parents=True)
+                break
+            except FileExistsError:  # another run took this name, perhaps just now
+                number += 1
+                self.path = Path(runs_dir) / f"{name}-{number}"
 
     def _masked(self, value):
         """Mask every string inside a value made of dicts and lists."""

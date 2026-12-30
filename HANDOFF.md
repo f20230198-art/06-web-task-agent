@@ -4,22 +4,24 @@ Written 30 Dec 2026, about 09:35. For a new Claude Code session with no access t
 
 ## Where we are
 
-**Stages 0 to 2 are done, and the stage 3 bot is written (10:15). Next: test the bot from the user's phone, then stage 4.**
+**Stages 0 to 4 are done except the README and `LIMITS.md` drafts. The bot was tested from the user's phone: blocked question, `/stop` and a finished task all worked. The model comparison and unseen sites of stage 5 are done too (10:30).**
 
 Run Python with `C:\Users\shhon\venvs\web-task-agent\Scripts\python.exe`. Playwright 1.66.1.
 
-| Done | Not done |
-|---|---|
-| Working OpenRouter key ($25 limit), Telegram token and user ID, all in `.env` | Phone test of `python -m agent.bot` |
-| Browser, safety, reports, model calls, verifier, loop, command line, bot | Other target tasks, unseen sites, Haiku comparison |
-| 167 tests and lint pass | README, `LIMITS.md`, `REVIEW.md`, `EXPLAIN.md`, slides, zip |
+**Not done:** `examples/`, README, `LIMITS.md`, `REVIEW.md`, `EXPLAIN.md`, the prompt injection demo, slides, zip.
 
-First real runs on Sonnet 5.6, one each:
+Real runs, graded by code against known answers. Run them with `python -X utf8 -m tests.live_tasks notes/live_tasks.json notes/out.json`. Rows are in `notes/results_*.json` and `notes/unseen_*.json`.
 
-| Task | Result | Steps | Time | Cost |
-|---|---|---|---|---|
-| SauceDemo purchase | `SUCCESS`, Onesie $7.99 | 13 | 47.8 s | $0.1139 |
-| SauceDemo locked account | `BLOCKED`, lockout quoted, no other username tried | 5 | 21.4 s | $0.0295 |
+| First full pass | Sonnet 5.6 | Haiku 5.5 |
+|---|---|---|
+| Target and similar tasks (15 runs) | 15 correct, $0.87 | 11 correct, $0.04 |
+| New sites (6 runs) | 6 correct, $0.48 | 5 correct, $0.03 |
+| False successes | 0 | 0 |
+
+- Haiku's three missed purchases were all the same: it asked for a last name instead of splitting "Test User".
+- Haiku's missed number task was our evidence check, since fixed: a value in a box now counts as proof. Its rerun passed.
+- Haiku's missed cheapest book had the right answer but ended `UNVERIFIED`.
+- Haiku sometimes tells the user the password was typed as the literal placeholder, which is wrong.
 
 Commit at each milestone with a clear message and **no Claude co-author line**. The user pushes.
 

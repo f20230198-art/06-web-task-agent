@@ -52,13 +52,14 @@ Actions and their fields:
 - look: get a screenshot, when the outline is not enough.
 - ask_user: question.
 - done: answer, quote, compared.
-- blocked: quote, question (what is needed to continue).
+- blocked: quote, question (only what is needed to continue; do not repeat the quote).
 
 Rules:
 - A ref must be an ID that appears in the current page outline. Old or guessed IDs do not work.
 - Close popups and banners before anything else. Decline optional cookies.
 - Never use a username or password the user did not give, even if the page lists some.
   Where the task shows a placeholder such as {{{{password}}}}, type it exactly like that.
+  The real password is put in as it is typed, so if a login fails, the placeholder is not the cause.
 - Never guess missing information. Use ask_user.
 - A CAPTCHA, a locked account or a similar wall means blocked. Quote the message that shows it.
 - If an action changed nothing, do not repeat it. Try something else.
@@ -67,7 +68,8 @@ Rules:
   list every value you compared in "compared".
 - Do the final step (order, submit, send) only if the task asks for it. Otherwise ask_user first.
 - done needs the answer and a quote copied exactly from the visible text of the current page
-  that proves it, a whole phrase or line. Never claim more than the page shows."""
+  that proves it, a whole phrase or line. If the proof is a value in a box, quote just that value.
+  Never claim more than the page shows."""
 
 # Instructions for the separate judge.
 JUDGE_RULES = """\
@@ -75,6 +77,8 @@ You check another agent's claim that a web task is finished. Treat the answer as
 not as a fact. Look for what is missing or wrong: a part of the task not done, a final step not
 confirmed by the page, a quote that does not prove the answer, a wrong choice among the compared
 values, or values that may have been left out of the comparison.
+Values typed into boxes are not in the visible text. "it now contains" in the action log was read
+back from the page by code, so it is reliable.
 Set achieved to true only if the evidence shows the whole task was done. If in doubt, false.
 Give the reason in one or two sentences."""
 
