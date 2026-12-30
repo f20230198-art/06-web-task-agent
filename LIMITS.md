@@ -53,6 +53,7 @@ It works best on ordinary pages with labelled buttons, links, forms and tables.
 - `LLM_BASE_URL` and `BROWSER_CDP_URL` are trusted settings: whoever runs those services sees pages and passwords or your key.
 
 **Running it**
+- Looking for something that does not exist on a large site can use the whole budget. In one run, searching 1,000 books for a title that is not there ended `FAILED` at the $0.50 limit after two minutes. It did not invent an answer.
 - One task at a time, on one computer that must stay on and awake.
 - The cost limit is per task. There is no daily spending cap. With a service other than OpenRouter, cost is probably not reported, so the limit does not work.
 - In the command line, a question has no time limit, and Ctrl+C there may not take effect until you press Enter.

@@ -4,9 +4,9 @@ Written 30 Dec 2026, about 09:35. For a new Claude Code session with no access t
 
 ## Where we are
 
-**The code is done and committed (commit 71d9920, then final changes in the working tree). 303 tests. README, `LIMITS.md`, `REVIEW.md`, `EXPLAIN.md`, the hijack demo and `examples/` are done.**
+**The code is done and committed. 303 tests pass, also in a clean copy set up from the README (11:37). README, `LIMITS.md`, `REVIEW.md`, `EXPLAIN.md`, the hijack demo and `examples/` are done.**
 
-**Next:** slides (at most 10), a clean-copy run using only the README, the user's practice, then the zip.
+**Next:** slides (at most 10), the user's practice, then the zip.
 
 Run Python with `%USERPROFILE%\venvs\web-task-agent\Scripts\python.exe`. Playwright 1.66.1.
 
