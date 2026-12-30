@@ -165,7 +165,7 @@ async def test_multi_step_form(open_page):
 
 async def test_locked_login_only_accepts_the_users_values(open_page):
     """The agent cannot use a username that only the page lists."""
-    browser = await open_page("login.html", "Log in as locked_out_user with password secret_sauce")
+    browser = await open_page("login.html", "Log in as locked_out_user with password sample_sauce")
     view = await browser.perceive()
     user, password = ref_of(view, "textbox", "Username"), ref_of(view, "textbox", "Password")
     assert view.fields[user].in_password_form and not view.fields[user].is_password
@@ -181,9 +181,9 @@ async def test_locked_login_only_accepts_the_users_values(open_page):
     await browser.act(do("fill", user, "locked_out_user"))
     filled = await browser.act(do("fill", password, "{{password}}"))
     assert filled.value_now == "{{password}}"
-    assert await browser.page.get_by_ref(password).input_value() == "secret_sauce"  # really typed
+    assert await browser.page.get_by_ref(password).input_value() == "sample_sauce"  # really typed
     view = await browser.perceive()
-    assert "secret_sauce" not in view.model_dump_json()
+    assert "sample_sauce" not in view.model_dump_json()
     await click(browser, "Login")
     assert "locked out" in (await browser.perceive()).text
 

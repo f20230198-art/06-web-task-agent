@@ -98,7 +98,7 @@ A quote proves the text is on the page, not that the task is right. For "cheapes
 Two findings that change the design:
 
 1. **A snapshot taken straight after a click can show the old page.** In 2 of 6 runs the address had changed but the snapshot still showed the previous form. The agent must wait for the page to settle, or it will act on stale information.
-2. **Passwords appear in the snapshot.** After typing the password on SauceDemo, `secret_sauce` was readable in the page text. Without masking, it would go to the model again and into the logs.
+2. **Passwords appear in the snapshot.** After typing the password on SauceDemo, the given password was readable in the page text. Without masking, it would go to the model again and into the logs.
 
 ### Libraries
 
