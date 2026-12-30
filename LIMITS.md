@@ -2,20 +2,24 @@
 
 ## Where it has been reliable
 
-Real runs on 30 Dec 2026 on the final code, graded by code against known answers. This is a small sample: apart from the first two tasks, which ran three times, each task ran once per model. These are not success rates.
+Real runs on 30 Dec 2026 on the final code, graded by code against known answers. The same 21 runs for each setup. This is a small sample: apart from the first two tasks, which ran three times, each task ran once. These are not success rates.
 
-| | Sonnet 5.6 | Haiku 5.5 |
+| Final code | `balanced` | `economy` |
 |---|---|---|
-| Target and similar tasks (15 runs) | 15 correct | 10 correct |
-| Other sites (6 runs) | 6 correct | 6 correct |
+| Correct | 21 of 21 | 21 of 21 |
 | False successes | 0 | 0 |
-| Average cost per task | $0.069 | $0.003 |
-| Average time per task | 23 s | 23 s |
+| Average cost per task | $0.0355 | $0.0129 |
+| Average time per task | 19.6 s | 22.2 s |
 
-- These tasks were also used to find and fix problems, so the "other sites" are no longer unseen. On its very first try at them, before the last fixes, Sonnet also got 6 of 6.
-- In an earlier full pass, Sonnet got 20 of 21. The miss was a right answer marked `UNVERIFIED`, because an advert had run words together on the page. That is fixed.
-- Haiku failed the purchase three times, each time asking for a last name instead of splitting "Test User". It also ended `UNVERIFIED` on two tasks where it had the right information.
-- Haiku sometimes thinks the password was typed as the literal text `{{password}}`, which is wrong. The real password is typed.
+For comparison, older code on the same tasks:
+
+| Older code | Correct | Average cost | Average time |
+|---|---|---|---|
+| Sonnet 5.6, one action per call | 21 of 21 | $0.0688 | 23.0 s |
+| Haiku 5.5 alone | 16 of 21 | $0.0033 | 23.4 s |
+
+- These tasks were also used while building, to find and fix problems. None of them is unseen any more.
+- Haiku alone failed mostly by stopping to ask for something it could have worked out, such as splitting "Test User" into two names.
 
 It works best on ordinary pages with labelled buttons, links, forms and tables.
 
@@ -23,38 +27,43 @@ It works best on ordinary pages with labelled buttons, links, forms and tables.
 
 **Judging success**
 - The code check shows that the quote and the numbers were seen, not that they are the right ones. A number seen on any visited page counts, and so does a value of yours that was typed into a box. Words without digits in the answer are not checked.
-- The judge is the same model as the planner and can be wrong in the same way.
+- "Cheapest" or "latest" is worked out again in code only when each compared item holds exactly one price (with a currency sign or code) or one clear date, the task asks in one direction, and it adds no condition such as "second", "in stock", "under" or a rating. The model chooses which items to compare. In other cases only the judge checks.
+- The judge is a model from another company, and it can still be wrong. In a test run with an OpenAI judge, it accepted "login failed" as success once in 21 runs. The prompts were then changed to say that a reported failure is not success.
 
 **Pages**
 - No CAPTCHA solving.
 - Content drawn on a canvas and unlabelled icons may have no usable ID. A screenshot can show them to the model, but it can only click elements that have an ID.
 - The page outline is cut at 30,000 characters and visible text in the prompt at 15,000. Elements past the cut cannot be used, and scrolling does not help.
+- A page could rename or swap a button while the model is thinking, so the click does something else. We have not reproduced this.
 - No file uploads or downloads. Tested only in Chromium, on one Windows laptop.
 
 **Passwords**
-- A password written in an unusual way is not recognised, so it reaches the model and the logs. In a reply, the code also uses the question as a clue (password, account, login and so on); a password given to a differently worded question can slip through.
+- A password written in an unusual way is not recognised, so it reaches the model and the logs, and none of the password rules apply to it. In a reply, the question is used as a clue (password, account, login and so on).
 - A recognised password shorter than 6 characters is hidden where you wrote it, but not if a page prints it elsewhere.
 - A password in the task message stays in the Telegram chat history (and in shell history for the command line).
 
 **Safety gaps**
 - On a login page that asks for the username first, with no password box, the "only your login details" rule does not apply to the username box.
-- A login form that redirects with status 307 or 308 to another site would forward the form data. The agent notices and leaves the page, but the data has already gone.
-- The site rule covers whole pages and tabs. It does not cover frames, or requests made by a page's own scripts.
-- Once you approve another site, your login details could be typed there.
-- Approval of final steps rests on word lists. It covers clicks, and Enter or Space, on things named like "Place order", "Submit" or "Delete". An unusual or unlabelled button passes. If your task asks for a final step, other final-looking buttons are not asked about either (delete-type ones still are, unless your task uses that word). An approved button name is not asked about again in the same task.
+- The password rules cover what the agent types, form posts to sites not allowed (frames included) and 307 or 308 redirects. A page's own scripts can still send data to any public site. A form that posts straight to another allowed or approved site is not checked against the password's own site.
+- The site rule covers whole pages and tabs, not frames, scripts or live connections (WebSockets) to public sites.
+- Private network addresses are recognised by number or by a local-style name. A public name that points to a private address is not detected.
+- A listed user can name localhost or an internal address as the start site, and the agent will open it.
+- Approval of final steps rests on word lists. It covers clicks, and Enter or Space. A button with an unusual word or no label passes. If your task asks for a final step, other final-step buttons are not asked about (delete-type ones always are).
 - Clicks are not otherwise restricted. Within the allowed site, a misled model can click anything.
+- `LLM_BASE_URL` and `BROWSER_CDP_URL` are trusted settings: whoever runs those services sees pages and passwords or your key.
 
 **Running it**
 - One task at a time, on one computer that must stay on and awake.
+- The cost limit is per task. There is no daily spending cap. With a service other than OpenRouter, cost is probably not reported, so the limit does not work.
 - In the command line, a question has no time limit, and Ctrl+C there may not take effect until you press Enter.
-- Page text is sent to the model provider through OpenRouter. Screenshots go to your Telegram chat and are saved unencrypted in `runs/`.
+- Privacy: page text is sent through OpenRouter to the planner's company and, for the judge, to a second model company (Google by default). `JUDGE_MODEL` changes that. Screenshots go to your Telegram chat and are saved unencrypted in `runs/`.
 
 ## What to harden next, most important first
 
-1. Block login data from leaving: check the target of every form and every redirect before the request is sent, including frames, and keep each password tied to the site it was given for.
-2. Ask for approval based on what an action does (any form submission, including Enter), not on button words.
-3. Tie evidence to the right place: require each value to come from a named page and element, and recompute "cheapest" or "latest" in code.
-4. Use a judge from a different model family.
+1. Check every request that carries a password against that password's own site, including requests made by scripts.
+2. Ask for approval based on what an action does (any form submission), not on button words, and re-read the element just before clicking.
+3. Tie evidence to the right place: require each value to come from a named page and element.
+4. Add a daily spending cap and a list of sites a user may start on.
 5. Ask for passwords separately instead of spotting them in free text.
 6. Read long pages in parts instead of cutting them.
-7. Run every task several times on more unseen sites, so there are real success rates.
+7. Run every task several times on new sites, so there are real success rates.

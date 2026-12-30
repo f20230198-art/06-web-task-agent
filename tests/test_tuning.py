@@ -7,7 +7,7 @@ from playwright.async_api import async_playwright
 
 import agent.browser
 from agent.browser import Browser, compact
-from agent.config import HAIKU, SONNET, ConfigError, Settings, load_settings
+from agent.config import HAIKU, JUDGE, SONNET, ConfigError, Settings, load_settings
 from agent.llm import LLM
 from agent.loop import run_task
 from agent.models import Outcome, Plan, Verdict
@@ -38,14 +38,14 @@ def test_one_word_changes_the_whole_setup(tmp_path, monkeypatch):
     """PROFILE sets several things at once."""
     assert load(tmp_path, monkeypatch, "").model == SONNET
     economy = load(tmp_path, monkeypatch, "PROFILE=economy")
-    assert (economy.model, economy.judge_model, economy.fallback_model) == (HAIKU, SONNET, SONNET)
+    assert (economy.model, economy.judge_model, economy.fallback_model) == (HAIKU, JUDGE, SONNET)
     assert load(tmp_path, monkeypatch, "PROFILE=quality").actions_per_call == 1
 
 
 def test_single_setting_beats_the_profile(tmp_path, monkeypatch):
     """One line in .env overrides one part of a profile."""
     chosen = load(tmp_path, monkeypatch, "PROFILE=economy\nMODEL=other/model")
-    assert chosen.model == "other/model" and chosen.judge_model == SONNET
+    assert chosen.model == "other/model" and chosen.judge_model == JUDGE
 
 
 @pytest.mark.parametrize("line", [

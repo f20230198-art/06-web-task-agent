@@ -20,13 +20,16 @@ class ConfigError(Exception):
 SONNET, HAIKU = "anthropic/claude-sonnet-5.6", "anthropic/claude-haiku-5.5"
 
 # One word in .env (PROFILE) changes the whole setup. Any single setting in .env still wins.
+# The judge comes from another company, so it is less likely to share the planner's mistakes.
+JUDGE = "google/gemini-4-hydrogen"
+
 PROFILES: dict[str, dict[str, object]] = {
     # One action per call and the full page outline: slowest and dearest.
-    "quality": {"model": SONNET, "actions_per_call": 1, "compact_outline": False},
+    "quality": {"model": SONNET, "judge_model": JUDGE, "actions_per_call": 1, "compact_outline": False},
     # The default: fewer calls and smaller pages, with the strong model.
-    "balanced": {"model": SONNET},
-    # The cheap model works, and the strong one judges and takes over if it struggles.
-    "economy": {"model": HAIKU, "judge_model": SONNET, "fallback_model": SONNET, "block_media": True},
+    "balanced": {"model": SONNET, "judge_model": JUDGE},
+    # The cheap model works, and the strong one takes over if it struggles.
+    "economy": {"model": HAIKU, "judge_model": JUDGE, "fallback_model": SONNET, "block_media": True},
 }
 
 

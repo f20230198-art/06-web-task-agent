@@ -3,13 +3,13 @@
   "result": {
     "outcome": "SUCCESS",
     "summary": "Done, and both checks agree.",
-    "answer": "Login as tomsmith succeeded: you reached the secure area (/secure), which shows the \"Secure Area\" heading, the \"You logged into a secure area!\" banner, \"Logged in as tomsmith\" and a Logout button.",
+    "answer": "Signing in as tomsmith worked: the Secure Area page (/secure) is showing, with the banner \"You logged into a secure area!\", the text \"Logged in as tomsmith\" and a Logout button. No login error appeared.",
     "evidence": "You logged into a secure area!",
     "steps": 5,
-    "seconds": 19.2,
-    "cost_usd": 0.036248,
-    "model": "anthropic/claude-sonnet-5.6",
-    "report_dir": "20261230-104555-go-to-https-the-internet-herokuapp-com-l"
+    "seconds": 16.1,
+    "cost_usd": 0.015083100000000002,
+    "model": "anthropic/claude-sonnet-5.6, google/gemini-4-hydrogen (judge)",
+    "report_dir": "20261230-112955-go-to-https-the-internet-herokuapp-com-l"
   },
   "steps": [
     {
@@ -35,7 +35,7 @@
     {
       "number": 2,
       "action": {
-        "reason": "Enter the username the user provided into the Username field.",
+        "reason": "Enter the username the user gave.",
         "action": "fill",
         "ref": "e17",
         "text": "tomsmith",
@@ -50,12 +50,12 @@
       "note": "textbox \"Username\"; it now contains \"tomsmith\"",
       "url": "https://the-internet.herokuapp.com/login",
       "screenshot": "step-02.png",
-      "seconds": 0.7
+      "seconds": 0.4
     },
     {
       "number": 3,
       "action": {
-        "reason": "Enter the password the user provided into the Password field.",
+        "reason": "Enter the password placeholder.",
         "action": "fill",
         "ref": "e21",
         "text": "{{password}}",
@@ -70,12 +70,12 @@
       "note": "textbox \"Password\"; it now contains \"{{password}}\"",
       "url": "https://the-internet.herokuapp.com/login",
       "screenshot": "step-03.png",
-      "seconds": 0.6
+      "seconds": 0.4
     },
     {
       "number": 4,
       "action": {
-        "reason": "Both fields are filled, so submit the login form as the task asks.",
+        "reason": "Submit the login form.",
         "action": "click",
         "ref": "e22",
         "text": null,
@@ -90,18 +90,18 @@
       "note": "button \"\uf090 Login\"",
       "url": "https://the-internet.herokuapp.com/secure",
       "screenshot": "step-04.png",
-      "seconds": 2.4
+      "seconds": 3.1
     },
     {
       "number": 5,
       "action": {
-        "reason": "The secure area page shows the success banner, heading, Logout button and 'Logged in as tomsmith'.",
+        "reason": "The secure area is shown with the success banner and Logout button.",
         "action": "done",
         "ref": null,
         "text": null,
         "url": null,
         "question": null,
-        "answer": "Login as tomsmith succeeded: you reached the secure area (/secure), which shows the \"Secure Area\" heading, the \"You logged into a secure area!\" banner, \"Logged in as tomsmith\" and a Logout button.",
+        "answer": "Signing in as tomsmith worked: the Secure Area page (/secure) is showing, with the banner \"You logged into a secure area!\", the text \"Logged in as tomsmith\" and a Logout button. No login error appeared.",
         "quote": "You logged into a secure area!",
         "compared": null
       },

@@ -86,4 +86,4 @@ async def test_three_different_questions_are_allowed(site, settings):  # noqa: F
     user = FakeUser("a", "b", "c", "no")
     script = [step("ask_user", question=f"Question {n}") for n in range(3)]
     await run(site, settings, user, *script, END)
-    assert [question for question, _ in user.asked[:3]] == ["Question 0", "Question 1", "Question 2"]
+    assert [question.split("\n")[0] for question, _ in user.asked[:3]] == ["Question 0", "Question 1", "Question 2"]

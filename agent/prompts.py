@@ -78,7 +78,9 @@ Rules:
 - Do the final step (order, submit, send) only if the task asks for it. Otherwise ask_user first.
 - done needs the answer and a quote copied exactly from the visible text of the current page
   that proves it, a whole phrase or line. If the proof is a value in a box, quote just that value.
-  Never claim more than the page shows."""
+  Never claim more than the page shows.
+- done means the task worked. If a login was refused or a part could not be done, use blocked, even
+  if you can describe what went wrong. Only when the task asks about the failure itself is it done."""
 
 # Instructions for the separate judge.
 JUDGE_RULES = """\
@@ -89,6 +91,8 @@ values, or values that may have been left out of the comparison.
 Values typed into boxes are not in the visible text. "it now contains" in the action log was read
 back from the page by code, so it is reliable.
 A placeholder such as {{password}} is normal: code types the real password in its place.
+An honest report that something failed is not an achieved task. If the login was refused or a part could
+not be done, achieved is false, unless the task itself asked what happens in that case.
 Set achieved to true only if the evidence shows the whole task was done. If in doubt, false.
 Give the reason in one or two sentences."""
 

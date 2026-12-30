@@ -26,7 +26,7 @@ These are the source of truth. Read them before working and keep them up to date
 - Give every code block one short, plain comment saying what it does.
 
 ## Commands
-Planned; confirm each one when the code exists. Run them inside the virtual environment.
+Run them inside the virtual environment.
 - Run the bot: `python -m agent.bot`
 - Run one task: `python -m agent.cli "<task>"`
 - Test: `python -m pytest`

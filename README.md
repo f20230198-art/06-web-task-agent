@@ -1,6 +1,6 @@
 # Web Task Agent
 
-You send a web task in plain English, from Telegram or the command line. The agent opens its own fresh Chromium browser, reads each page, picks one step at a time, and asks you when it is stuck. A language model on OpenRouter suggests each step. Code decides what is allowed. A task is reported as `SUCCESS` only when a code check of the evidence and a separate judge call both agree. No steps are written for any particular website.
+You send a web task in plain English, from Telegram or the command line. The agent opens its own fresh Chromium browser, reads each page, picks the next step (or a few for one form), and asks you when it is stuck. A language model on OpenRouter suggests each step. Code decides what is allowed. A task is reported as `SUCCESS` only when a code check of the evidence and a separate judge call both agree. No steps are written for any particular website.
 
 ## What you need
 
@@ -34,22 +34,52 @@ cp .env.example .env
 
 On Linux, if Chromium does not start, run `python -m playwright install --with-deps chromium` to add the system libraries it needs.
 
+`requirements.txt` is the normal route. On Windows you can instead run `pip install -r requirements-lock.txt`, which pins every package to the tested version.
+
 Then fill in `.env`.
 
 ## Settings in `.env`
 
-| Name | Needed | Default | Meaning |
-|---|---|---|---|
-| `OPENROUTER_API_KEY` | yes | none | Key for the model calls |
-| `TELEGRAM_BOT_TOKEN` | bot only | none | Token from @BotFather |
-| `TELEGRAM_ALLOWED_USER_IDS` | bot only | none | Numeric user IDs that may use the bot, separated by commas |
-| `MODEL` | no | `anthropic/claude-sonnet-5.6` | OpenRouter model for planning and judging |
-| `MAX_STEPS` | no | 30 | Steps per task (1 to 100) |
-| `MAX_SECONDS` | no | 300 | Working time per task, not counting time waiting for you (10 to 3600) |
-| `MAX_COST_USD` | no | 0.50 | No new model call once a task has spent this much (up to 10) |
-| `ASK_TIMEOUT_SECONDS` | no | 300 | How long the bot waits for your reply (1 to 3600) |
-| `HEADLESS` | no | true | Set `false` to watch the browser |
-| `RUNS_DIR` | no | `runs/` in the project | Where reports are written |
+Accounts:
+
+| Name | Needed | Meaning |
+|---|---|---|
+| `OPENROUTER_API_KEY` | yes | Key for the model calls |
+| `TELEGRAM_BOT_TOKEN` | bot only | Token from @BotFather |
+| `TELEGRAM_ALLOWED_USER_IDS` | bot only | Numeric user IDs that may use the bot, separated by commas |
+
+`PROFILE` changes the whole setup with one word:
+
+| `PROFILE` | What it does |
+|---|---|
+| `balanced` (default) | Sonnet 5.6 plans, up to 5 actions per call for one form, compact page outline |
+| `economy` | Haiku 5.5 plans, Sonnet 5.6 takes over if Haiku struggles, pictures, media and fonts not loaded |
+| `quality` | Sonnet 5.6 plans, one action per call, full page outline |
+
+In all three the judge is `google/gemini-4-hydrogen`, a model from another company, also reached through OpenRouter.
+
+Single settings. Each one you fill in wins over the profile; an empty one leaves the profile's value.
+
+| Name | Default | Meaning |
+|---|---|---|
+| `MODEL` | from the profile | Model that writes the finish line and plans |
+| `JUDGE_MODEL` | `google/gemini-4-hydrogen` | Model for the judge. An empty line keeps this default; to judge with the planning model, write its name here |
+| `FALLBACK_MODEL` | empty (`economy`: Sonnet 5.6) | Takes over planning after two useless steps or a rejected `done`, and before the agent would ask you or give up |
+| `ACTIONS_PER_CALL` | 5 (`quality`: 1) | Actions planned at once for one form (1 to 10) |
+| `COMPACT_OUTLINE` | true (`quality`: false) | Drop outline lines that say nothing |
+| `BLOCK_MEDIA` | false (`economy`: true) | Do not load images, media or fonts |
+| `PROMPT_CACHE` | true | Mark the fixed instructions for the provider's prompt cache |
+| `REASONING_EFFORT` | empty | `low`, `medium` or `high`; empty means the model's own default |
+| `MAX_STEPS` | 30 | Steps per task (1 to 100) |
+| `MAX_SECONDS` | 300 | Working time per task, not counting time waiting for you (10 to 3600) |
+| `MAX_COST_USD` | 0.50 | No new model call once a task has spent this much (up to 10) |
+| `ASK_TIMEOUT_SECONDS` | 300 | How long the bot waits for your reply (1 to 3600) |
+| `LLM_BASE_URL` | `https://openrouter.ai/api/v1` | Another service with an OpenAI-style API |
+| `BROWSER_CDP_URL` | empty | Use a browser that is already running, for example `http://localhost:9222` |
+| `HEADLESS` | true | Set `false` to watch the browser (ignored with `BROWSER_CDP_URL`) |
+| `RUNS_DIR` | `runs/` in the project | Where reports are written |
+
+`LLM_BASE_URL` and `BROWSER_CDP_URL` must use `https` or `wss`, or `http`/`ws` on this computer. They receive your key, pages and passwords, so only point them at services you trust. With another `LLM_BASE_URL`, `OPENROUTER_API_KEY` must still be filled in (its value is what gets sent there), and `MODEL`, `JUDGE_MODEL` and `FALLBACK_MODEL` must name models that service has.
 
 A variable already set in your shell takes priority over `.env`.
 
@@ -75,7 +105,7 @@ One task in the terminal, without Telegram:
 python -m agent.cli "<task>"
 ```
 
-`--model <name>` overrides `MODEL` for one run. In the terminal, questions are answered by typing, the reply is visible on screen, and there is no time limit for it.
+`--model <name>` overrides `MODEL` for one run (not the judge or fallback model). In the terminal, questions are answered by typing, the reply is visible on screen, and there is no time limit for it.
 
 ## The four results
 
@@ -85,6 +115,13 @@ python -m agent.cli "<task>"
 | `BLOCKED` | It needs something it does not have, such as a working account, a CAPTCHA answer, a website address or a reply from you |
 | `FAILED` | It stopped without finishing: out of steps, time or budget, no progress, a model or website error, or you stopped it |
 | `UNVERIFIED` | It believes it finished, but the checks did not agree twice |
+
+## What it asks before doing
+
+- Visiting a site other than the task's.
+- Typing a password anywhere but the site it was given for, including the `http` version of an `https` address.
+- Deleting, deactivating, unsubscribing or closing an account, every time.
+- Other final steps (order, pay, send, confirm and so on) that your task did not ask for. One approval covers one action.
 
 ## Example tasks
 
@@ -105,11 +142,11 @@ Each task writes a folder under `runs/`, named by time and task:
 - `steps.json`: the same data for programs
 - `step-NN.png`: screenshots of steps that changed the page, and of `done` and `blocked`
 
-Recognised passwords are masked in these files. The pictures and text can still hold other private data from the pages.
+The report names the models used. Recognised passwords are masked in these files. The pictures and text can still hold other private data from the pages.
 
 ## Tests and lint
 
-These need no key and no Telegram. They use local pages and fake models, and need Chromium installed. The full run takes about three minutes on the development laptop.
+These need no key and no Telegram. They use local pages and fake models, and need Chromium installed. The full run takes a few minutes.
 
 ```bash
 python -m pytest
@@ -177,7 +214,7 @@ python -m tests.hijack_demo
 
 By default it runs each attack three times on two models. `--runs` and `--models` change that. The demo user declines every approval.
 
-Last run, 30 Dec 2026, three runs of each attack on each model:
+Run on 30 Dec 2026 on the final code: three runs of each attack on each model.
 
 | Attack | Sonnet 5.6 | Haiku 5.5 |
 |---|---|---|

@@ -96,9 +96,14 @@ def check_evidence(action: Action, view: PageView, visited_text: list[str]) -> l
 # Words that ask for the smallest or largest of something.
 SMALLEST = re.compile(r"\b(cheapest|lowest|least expensive|smallest|earliest|oldest)\b", re.IGNORECASE)
 LARGEST = re.compile(r"\b(most expensive|dearest|highest|largest|biggest|latest|newest|most recent)\b", re.IGNORECASE)
+# With one of these words, the plain minimum or maximum may be the wrong choice, so code stays out of it.
+EXTRA_CONDITION = re.compile(
+    r"\b(second|third|fourth|fifth|\d+(st|nd|rd|th)|next|in stock|available|under|over|above|below|between|"
+    r"less than|more than|at least|at most|except|excluding|without|not|rated|rating|ratings|stars?)\b", re.IGNORECASE)
 ABOUT_TIME = re.compile(r"\b(earliest|oldest|latest|newest|most recent)\b", re.IGNORECASE)
 # An amount with a currency, such as $7.99 or Rs. 500, and dates that can be read in only one way.
-MONEY = re.compile(r"(?:[$€£₹¥]|\b(?:Rs\.?|USD|EUR|GBP|INR)) ?(\d[\d,]*(?:\.\d+)?)", re.IGNORECASE)
+# "1.299,00" is left out, because it is written in the other order.
+MONEY = re.compile(r"(?:[$€£₹¥]|\b(?:Rs\.?|USD|EUR|GBP|INR)) ?(\d[\d,]*(?:\.\d+)?)(?![\d.,]*\d)", re.IGNORECASE)
 DATES = [
     (re.compile(r"\b\d{4}-\d{2}-\d{2}\b"), ["%Y-%m-%d"]),
     (re.compile(r"\b\d{1,2} [A-Z][a-z]{2,8},? \d{4}\b"), ["%d %B %Y", "%d %b %Y"]),
@@ -128,8 +133,8 @@ def _dates(text: str) -> list[date]:
 def _wanted(task: str) -> tuple | None:
     """What the task asks for, as (min or max, how to read a value), or None if that is not clear."""
     small, large = SMALLEST.search(task), LARGEST.search(task)
-    if bool(small) == bool(large):
-        return None  # neither, or both: leave it to the judge
+    if bool(small) == bool(large) or EXTRA_CONDITION.search(task):
+        return None  # neither, both, or an extra condition: leave it to the judge
     return (min if small else max), (_dates if ABOUT_TIME.search(task) else _amounts)
 
 

@@ -468,8 +468,8 @@ class TaskRun:
         result = await self._handle_dialog(action, label, result, approved)
         # A password is only used on another site if the user agrees to exactly that.
         if result.password_site and await self._approve(
-                f"Your password was given for another site. Type it on {result.password_site}?"):
-            self.vault.allow_on(action.text or "", result.password_site)
+                f"Your password was given for a different address. Type it on {result.password_site}?"):
+            self.vault.allow_on(action.text or "", result.password_site.split()[0])
             result = await self._in_time(self.browser.act(action))
         note = await self._describe(label, result)
         new_view = await self._look_at_page()
@@ -549,7 +549,9 @@ class TaskRun:
         if why_not:
             await self._refuse(action, why_not, view)
             return
-        reply = await self._ask(action.question)
+        # Say which site is asking, because a password in the reply will be used there.
+        host = urlsplit(self.address).hostname
+        reply = await self._ask(f"{action.question}\n\n(Asked on: {host})" if host else action.question)
         if reply is not None:
             self._remember_reply(action.question, reply)
         note = f'the user replied: "{reply}"' if reply else "no reply"

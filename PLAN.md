@@ -54,10 +54,12 @@ Everything goes in a virtual environment, so the Playwright upgrade does not aff
 ### One step
 
 1. **Perceive.** Wait until two page readings in a row match, for at most 2 seconds. Numbers are ignored in this comparison only, so a ticking clock does not hold it up. Return the address, title and page outline, with secrets hidden.
-2. **Plan.** Send the goal, finish line, recent steps and page outline. The model returns one action as JSON.
-3. **Check.** Code rejects unknown actions, IDs that are not on the page, and anything the safety rules forbid. The model is told why. No page reading happens between planning and acting, because a new reading can change the IDs.
+2. **Plan.** Send the goal, finish line, recent steps and page outline. The model returns the next action as JSON, or a few for one form.
+3. **Check.** Code checks each action: it rejects unknown actions, IDs that are not on the page, and anything the safety rules forbid. The model is told why. No page reading happens between planning and acting, because a new reading can change the IDs.
 4. **Act.** Playwright performs it with a short time limit.
 5. **Verify.** Read the page again and record what changed. After `fill`, read the value back.
+
+After a fill, the loop may run more fills and one ordinary click from the same reply. It drops the rest after a failed step, a new address or a changed label. A final-step or delete button is always planned on its own.
 
 **Actions:** `click`, `fill`, `select`, `press`, `scroll`, `wait`, `goto`, `back`, `look`, `ask_user`, `done`, `blocked`.
 
@@ -73,15 +75,16 @@ Everything goes in a virtual environment, so the Playwright upgrade does not aff
 | New tab opens | Switch to it if the site is allowed |
 | Outline is not enough | `look` sends a screenshot to the model |
 | Bad model reply or OpenRouter error | Retry twice, then stop with `FAILED` |
+| The planner struggles | With a fallback model set (`economy`), it takes over after 2 useless steps, a rejected `done`, or before asking you or giving up |
 
-**Limits per task:** 30 steps, 5 minutes not counting time spent waiting for you, and $0.50. All can be changed in `.env`.
+**Limits per task:** 30 steps, 5 minutes not counting time spent waiting for you, and $0.50. All can be changed in `.env`. `PROFILE` (`balanced`, `economy`, `quality`) picks the models and speed settings.
 
 ### Deciding the result
 
 1. Before acting, the model writes the finish line: what the page should show if the task worked.
 2. To say `done`, it gives the answer, a quote from the page, and any values it compared, such as every price for "cheapest".
-3. **Code check:** the quote is in the visible text of a freshly read page, ignoring spacing. Each value in the answer must appear on a page the agent visited.
-4. **Judge:** a separate model call sees the goal, finish line, answer, compared values, action log and final page. It is told to treat the answer as a claim to test, and it does not see the agent's reasoning.
+3. **Code check:** the quote is in the visible text of a freshly read page, ignoring spacing. Each value in the answer must appear on a page the agent visited. "Cheapest", "latest" and the like are worked out again from the compared values when each holds one price or date and the task adds no extra condition.
+4. **Judge:** a separate call, by default to a model from another company, sees the goal, finish line, answer, compared values, action log and final page. It is told to treat the answer as a claim to test, and it does not see the agent's reasoning. A reported failure, such as a refused login, is `blocked`, not success.
 5. Both agree: `SUCCESS`. The first disagreement goes back to the agent for one more try. A second one ends as `UNVERIFIED`.
 
 `blocked` also needs a quote, such as the lockout message. The agent then asks you on Telegram. If you cannot help or do not reply within 5 minutes, the result is `BLOCKED`.

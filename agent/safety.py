@@ -157,8 +157,9 @@ def passwords_in_reply(question: str, reply: str) -> list[str]:
 
 
 def _variants(secret: str) -> set[str]:
-    """The ways one value can be written in JSON or in an address."""
-    return {secret, json.dumps(secret)[1:-1], quote(secret, safe=""), quote_plus(secret)}
+    """The ways one value can be written in JSON, in an address, or in a form sent by a browser."""
+    return {secret, json.dumps(secret)[1:-1], quote(secret, safe=""), quote_plus(secret),
+            quote(secret, safe="!*'()"), quote_plus(secret, safe="*").replace("~", "%7E")}
 
 
 def _replace(text: str, replacements: dict[str, str]) -> str:
@@ -243,14 +244,21 @@ class SecretVault:
 
     def may_type_on(self, text: str, url: str) -> bool:
         """Does every password in this text belong to the site it is about to be typed on?"""
-        return all(match[0] in self._sites and self._sites[match[0]].allows(url)
-                   for match in PLACEHOLDER.finditer(text))
+        for match in PLACEHOLDER.finditer(text):
+            site = self._sites.get(match[0])
+            if site is None or not site.allows(url):
+                return False
+            # A password given for a secure address must not go to the open http version.
+            if site.start_url.startswith("https:") and not url.startswith("https:"):
+                return False
+        return True
 
     def allow_on(self, text: str, host: str) -> None:
         """The user agreed that the passwords in this text may be used on one more site."""
         for match in PLACEHOLDER.finditer(text):
             if match[0] in self._sites:
                 self._sites[match[0]].approve(host)
+                self._sites[match[0]].start_url = ""  # the user saw the address and agreed to it
 
     def is_secret(self, value: str) -> bool:
         """Is this exact value one of the passwords?"""

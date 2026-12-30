@@ -237,7 +237,7 @@ async def test_password_box_in_a_frame(open_page):
     assert view.fields[password].is_password
     assert view.fields[ref_of(view, "textbox", "Card user")].in_password_form
     refused = await browser.act(do("fill", password, "{{password}}"))
-    assert refused.password_site == "localhost" and not refused.ok
+    assert refused.password_site.startswith("localhost ") and not refused.ok
     browser.vault.allow_on("{{password}}", "localhost")
     result = await browser.act(do("fill", password, "{{password}}"))
     assert result.value_now == "{{password}}"

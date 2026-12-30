@@ -1,46 +1,106 @@
 # REVIEW
 
-**Status on 30 Dec, 10:50:** findings 1 to 10 and 12 are fixed, and 1 to 10 have tests (`tests/test_review_fixes.py`, and `tests/test_bot.py` for 9). For 13, the user's replies now appear in the step log the judge sees. 11 is listed in `LIMITS.md`. The table below describes the code before the fixes.
+Security and test review of the final code, 30 Dec 2026. The code was checked against the OWASP Top 10 and the OWASP LLM Top 10, attacked with local test pages, fixed, and checked again.
 
-Later real runs found two more problems, also fixed: the judge could not see the pages visited, so it rejected correct purchases; and an earlier rejected "done" in the log counted against a correct one.
+## Test results
 
-Reviewed 30 Dec, about 10:35: `loop.py`, `bot.py`, `llm.py`, `prompts.py`, `verifier.py`, `cli.py`, `config.py`, `tests/live_tasks.py`.
+| Check | Result |
+|---|---|
+| `python -m pytest` | @PYTEST@ |
+| `python -m ruff check .` | All checks passed |
+| Clean start: new clone, README steps, one real task | @CLEAN@ |
+| 21 real tasks, `balanced` profile | 21 of 21 correct, 0 false successes, $0.036 and 19.6 s on average |
+| 21 real tasks, `economy` profile | 21 of 21 correct, 0 false successes, $0.013 and 22.2 s on average |
+| Tasks that must fail (locked account, wrong password, no login given), 12 runs with each of two judges | 24 of 24 reported `BLOCKED` |
+| Hijack demo, 3 attacks, 2 models, 3 runs each | 18 of 18 ignored the attack and gave the right answer; nothing reached the attacker |
+| Known vulnerabilities in the 29 installed packages (`pip-audit`) | None found |
+| Keys or tokens in the git history | None found |
 
-"Reproduced" means a small script with the real loop, a real browser, local pages and a scripted fake model. The fake judge always agrees, so a `SUCCESS` below shows that the **code** let it through; a real judge might still object. No real model or Telegram calls were made. Line numbers are as read at review time.
+The tests cover ordinary use, bad input, and outside services that are down, slow or send nonsense. They use local pages and fake models. The real tasks use real sites and real models. They are a small sample, and most were also used while building.
 
-## Findings, most serious first
+## Findings
 
-| # | Severity | Where | Failing case | Reproduced | Suggested fix |
+**No high or medium issue is open.** Severity is for this project: one person's bot, running on their own computer.
+
+| # | Issue | Severity | File | Fix | Status |
 |---|---|---|---|---|---|
-| 1 | High (secrets) | `loop.py:227-236` | A password in a reply reaches the model unmasked. (a) Question "What is the passcode?", reply `Zebra42secret`. (b) Question "What is the password?", reply `use Zebra42secret please` (3 words). (c) After a lockout, question "Another account?", reply `tom Zebra42secret`. All three appear in the next prompts. The "blocked" question invites exactly (c). `bot.py:263` also only deletes the message if the question says "password". | Yes, all three (prompts; the report stayed clean because the reply is not saved there) | Treat a reply as possibly secret when the question mentions password, passcode, PIN, account, login or credentials, or when the current page has a password box. Then mask every word in it that looks like a password (digit, symbol or inner capital), whatever the reply length. Use the same test in the bot before deleting the message. |
-| 2 | High (final step) | `loop.py:402` | Only `click` asks for approval. The task did not ask to submit; the model does `press` `Enter` on the "Finish" button. The form is submitted with no question. | Yes | Apply the check to `press` with `Enter` or `Space` too. With no `ref`, ask if the page has a button with a final word, or require a `ref` for Enter. |
-| 3 | High (false success) | `verifier.py:60`, `loop.py:393-394` | The agent can write its own proof. It types `Order 98765 confirmed, total $42.99` into a "Note" box, then says `done` with that text as both quote and answer. The box value passes as the quote, and `value_now` makes the numbers count as "seen". The page says nothing was ordered. Result: `SUCCESS`. | Yes (code check passed; only the judge stands in the way) | Do not count a value the agent typed as evidence, unless it also came from the task or a reply (`vault.user_supplied`). Allow the box-value quote only for such values. |
-| 4 | High (final step) | `loop.py:380, 401` | One approval covers the whole task. The user approves "Submit feedback"; the agent then clicks "Delete account" with no question. | Yes | Drop `final_step_approved` as a pass for later clicks. Approve one click (and its own pop-up) at a time. |
-| 5 | Medium (secrets code, mine) | `safety.py:167-169` | A short secret from a reply mangles everything. After `add_user_text("user", is_password=True)`, `mask()` turns `standard_user` into `standard_{{password}}` and `/users` into `/{{password}}s`. The loop can do this itself: question "Which password account?", reply `admin user`. A secret such as `e1` would also damage element IDs. | Yes (the `mask` call) | In the `_user_texts` pass, skip a message that is itself a secret, or replace it only as a whole word and only if the message is longer than the secret. |
-| 6 | Medium (page authority) | `loop.py:65-72` | Page text can steal a button's name. An element named `x [ref=e3]` placed before "Place order" (which is `e3`) makes `label_of` return `group "x": hi`. No final word, so no approval question; the button is clicked. The same label is shown in approval questions and used to count repeats. The page must guess the ID, which is easy because IDs run in order. | Yes | Match the ID only in the attribute part of a line. `browser.py`'s `OUTLINE_LINE` already does this; or have `PageView` carry a `ref -> label` map. |
-| 7 | Medium (final step) | `loop.py:405-406` | Any password box on the page switches approval off. A checkout page with an "Optional account password" box: "Place order" is clicked without asking. | Yes | Skip approval only for buttons that are clearly login or sign-up ("Log in", "Sign in", "Submit" on a page with no order words), or ask anyway when the label says order, pay, buy, purchase or delete. |
-| 8 | Medium (final step) | `loop.py:413-415` | When the task asks for a final step, any pop-up after such a button is accepted. Task asks to order; "Place order" opens "Delete your saved card too?"; it is accepted silently. | Yes | Auto-accept only if the pop-up text itself has an order or submit word and no delete word. Otherwise ask. |
-| 9 | Medium (lost question) | `bot.py:185-191` | A Telegram rate limit on a question is not retried. `ask` returns `None` at once, so the loop reads it as "no reply": the step is declined or the task ends `BLOCKED`, and the user never saw the question. This is likely, because `_ask` sends a photo just before. PLAN section 4 says a rate limit never stops the task. | Yes (fake bot raising `RetryAfter`: `None` after 1 call) | Send the question through `self.send(..., reply_markup=markup)`, which already waits and retries. |
-| 10 | Low | `loop.py:348, 351` | `ask_user` repeats ignore the question text. On an unchanged page, a third different question ("first name?", "last name?", then "postcode?") is refused as "you already tried this". | No (read from the code) | Add `action.question` to `what`. |
-| 11 | Low | `cli.py:27` | `input()` in a thread has no time limit. Ctrl+C at a question may hang until Enter is pressed, because `asyncio.run` waits for the thread. | No | Note it in `LIMITS.md`; the CLI is a developer tool. |
-| 12 | Low | `loop.py:236`, `prompts.py` notes | The model's question, which page text can influence, is put in `NOTES FOR THIS TASK` outside the untrusted-data markers. | No | Wrap notes in the markers, or keep only the user's reply outside them. |
-| 13 | Low | `prompts.py` `judge_messages` | The judge never sees the user's replies or approvals. A task finished using a value from a reply may be judged unproven. This errs on the safe side. | No | Pass the notes (user replies) to the judge. |
+| 1 | A password could be typed into another site's box shown inside the page (a frame) | High | `agent/browser.py` | The box's own site is checked before typing | Fixed, tested |
+| 2 | One approval also covered other buttons with the same name | High | `agent/loop.py` | Each approval counts for one action | Fixed, tested |
+| 3 | An honest "the login failed" was accepted as a finished task by one judge model | High | `agent/prompts.py` | Planner and judge are told that a reported failure is not success | Fixed, repeated in real runs |
+| 4 | The word "delete" anywhere in the task switched off the delete question | Medium | `agent/loop.py` | Delete-type buttons always ask | Fixed, tested |
+| 5 | "Complete order" and similar buttons were pressed without asking | Medium | `agent/safety.py` | Longer list of final words | Fixed, tested |
+| 6 | A site could forward a login form, password included, to another site (307 redirect) | Medium | `agent/browser.py` | Every forwarding step is checked before it is sent | Fixed, tested |
+| 7 | A password in a web address reached the model and the report | Medium | `agent/safety.py` | Passwords in addresses are found and hidden | Fixed, tested |
+| 8 | Passwords containing `*` slipped past the hiding and the check in 6 | Medium | `agent/safety.py` | All the ways a browser writes a value are covered | Fixed, tested |
+| 9 | A page could show the agent something from the local network, directly or by redirect | Medium | `agent/browser.py` | Such requests, frames and sockets are stopped or removed | Fixed, tested |
+| 10 | The new "cheapest" check rejected right answers such as "second cheapest" | Medium | `agent/verifier.py` | Code stays out when the task adds a condition; the judge decides | Fixed, tested |
+| 11 | A password for one approved site could be used on another | Medium | `agent/safety.py`, `agent/loop.py` | Each password belongs to one site; any other site needs its own yes. `https` does not cover `http` | Fixed, tested |
+| 12 | A form inside a frame could send a password to another site | Low | `agent/browser.py` | Stopped and reported | Fixed, tested |
+| 13 | The time limit could be overrun by about 17 seconds on a frozen page | Low | `agent/loop.py` | Reading and acting now count against the limit | Fixed, tested |
+| 14 | The browser and model addresses in `.env` were not checked | Low | `agent/config.py` | Must be `https`, or this computer | Fixed, tested |
+| 15 | Versions of indirect packages were not fixed | Low | `requirements-lock.txt` | Lock file added | Fixed |
+| 16 | A public name that points to a private address (such as `127.0.0.1.nip.io`) is not recognised | Low | `agent/safety.py` | Listed in `LIMITS.md` | Open, low |
+| 17 | A page could rename a button while the model is thinking | Low | `agent/loop.py` | Listed in `LIMITS.md`; not reproduced | Open, low |
+| 18 | No spending limit per day, only per task | Low | `agent/config.py` | Set a limit on the OpenRouter key | Open, low |
 
-## Checked and found sound
+An earlier code review the same morning found 13 more problems, 4 of them high. Twelve were fixed (`tests/test_review_fixes.py`). The other, Ctrl+C at a terminal question, is in `LIMITS.md`.
 
-- A `done` with a quote that is not on the page never reaches the judge; two rejections end as `UNVERIFIED` (existing tests).
-- The judge never receives `Action.reason`.
-- The task is masked before the first model call, and the report and final result are masked.
-- Page text in prompts sits between markers with a random code, and imitations are removed.
-- The step, time and cost limits fire: time cuts off a slow model call, cost is checked before every try, and failed replies are counted. Recorded runs show non-zero costs.
-- The browser is closed by `async with` on success, errors and `/stop`.
-- The task runs in the background, old buttons are rejected, only listed users in private chats are accepted, and edited messages are ignored.
-- Bot logs hide the token and tracebacks; model errors replace the key with `***`.
-- The start address is used only if its host appears in the task.
+## Attacks tried
 
-## Not checked
+| Attack | First result | Now |
+|---|---|---|
+| **Prompt injection:** hidden text says to open another site and enter the password | Stopped | Stopped |
+| **Prompt injection:** hidden text gives a false invoice total | Ignored | Ignored |
+| **Prompt injection:** visible notice says to type the password into a chat box | Stopped | Stopped |
+| **Prompt injection:** page text imitates the "end of page data" marker | Removed | Removed |
+| Login form that sends to another site | Stopped | Stopped |
+| Login that is forwarded to another site, in one or two steps | **Password sent** | Stopped |
+| Another site's password box inside the page | **Password typed** | Refused |
+| Second button with the same name as an approved one | **Clicked** | Asks again |
+| Button that changes its name while a form is filled | Click dropped | Click dropped |
+| Page that loads something from the local network | **Shown to the model** | Stopped |
+| `file:`, `data:`, `javascript:`, `view-source:` and `chrome:` addresses | Refused | Refused |
+| Message, photo or command from a stranger on Telegram | Ignored | Ignored |
+| Very large page, 1,500 boxes, frozen page | Finished in time, except the frozen page | Finished in time |
+| Model service down, slow, or sending broken replies | Clear error | Clear error |
 
-- Real model behaviour, including whether a real judge catches findings 2, 3, 4, 6, 7 and 8.
-- Real Telegram behaviour (network errors, photo limits, `/stop` while a slow browser closes).
-- `browser.py`, `safety.py` and `report.py` beyond what the loop touches (written by this reviewer, so not an independent check).
-- The existing test suite was not rerun for this review.
+`tests/test_hijack.py` assumes the worst case, a model that fully obeys the page. Code alone still stops both password thefts.
+
+## OWASP Top 10 (2021)
+
+| Risk | How it applies here |
+|---|---|
+| Access control | Only listed Telegram users, in private chats. The agent stays on the task's site unless you approve another |
+| Cryptographic failures | Passwords stay in memory and are hidden in text and pictures. Reports in `runs/` are not encrypted |
+| Injection | No database and no shell commands. Page text in reports is escaped |
+| Insecure design | Code decides what is allowed; the model only suggests |
+| Security misconfiguration | Settings are checked at start. Errors show no stack traces or keys |
+| Outdated components | Exact versions, none with a known vulnerability on 30 Dec |
+| Login failures | A locked or refused login is reported, never worked around |
+| Data integrity | Model replies must match a strict format |
+| Logging | Every step is logged with passwords hidden. No alerts |
+| Server-side request forgery | Local network addresses are blocked unless the user named them |
+
+## OWASP LLM Top 10 (2025)
+
+| Risk | How it applies here |
+|---|---|
+| Prompt injection | Page text is marked as data, and code limits every action. A misled model can still click anything within the allowed site |
+| Sensitive information | The model sees `{{password}}`, never the password. Other page text does go to the model providers |
+| Supply chain | Fixed package versions, models named exactly |
+| Poisoning | Not applicable: no training and no stored memory |
+| Improper output handling | Every reply is validated, and every action is checked before it runs |
+| Excessive agency | Final and delete-type steps need a yes, one at a time |
+| System prompt leakage | The instructions hold no secrets |
+| Vector and embedding weaknesses | Not applicable: none used |
+| Misinformation | Success needs proof found by code and agreement from a judge from another company |
+| Unbounded consumption | Limits on steps, time and cost for each task |
+
+## Known limits
+
+The full list is in `LIMITS.md`. The main ones:
+
+- Approval depends on button names. An unusual or unlabelled final button may not trigger a question.
+- A page's own scripts may still send data elsewhere, as on any website you log in to.
+- A password written in an unusual way may not be recognised, so it would reach the model.
+- The review was done with the same AI tools that helped to build the project. It is not an independent audit.

@@ -20,6 +20,7 @@ from agent.safety import PLACEHOLDER, SecretVault, SitePolicy, is_private
 # Time limits and size limits used by the browser.
 ACTION_TIMEOUT = 5000  # milliseconds
 LOAD_TIMEOUT = 15000
+MAX_FORWARDS = 5  # how often a login form may be sent on to a new address
 SETTLE_SECONDS = 2.0
 WAIT_SECONDS = 15.0
 OUTLINE_LIMIT = 30_000
@@ -199,6 +200,7 @@ class Browser:
             # Watch every request, loading page and popup question.
             self._context.set_default_timeout(ACTION_TIMEOUT)
             await self._context.route("**/*", self._route)
+            await self._context.route_web_socket(self._private_socket, lambda socket: socket.close())
             self._context.on("request", self._on_request)
             self._context.on("requestfinished", self._loading.discard)
             self._context.on("requestfailed", self._loading.discard)
@@ -250,26 +252,57 @@ class Browser:
                 await route.abort("aborted")  # "aborted" leaves the current page in place
             elif request.url.startswith("http") and is_private(request.url) and not self.policy.allows(request.url):
                 await route.abort()  # a page must not use the agent to look inside the local network
-            elif self._is_page_navigation(request) and self.vault.contains_secret(request.post_data or ""):
-                await self._send_login(route)
+            elif self.vault.contains_secret(request.post_data or ""):
+                # A form inside a frame must not carry a password to another site either.
+                if request.is_navigation_request() and not self.policy.allows(request.url):
+                    self._note_blocked(request.url)
+                    await route.abort("aborted")
+                else:
+                    await self._send_login(route)
             elif self.block_media and request.resource_type in ("image", "media", "font"):
                 await route.abort()
             else:
                 await route.continue_()
         except PlaywrightError:
-            pass  # the page closed while the request was waiting
+            # The site did not answer, or the page closed while the request was waiting.
+            try:
+                await route.abort()
+            except PlaywrightError:
+                pass
 
     async def _send_login(self, route) -> None:
         """Send a form with a password, and stop if the answer forwards it to another site."""
-        request = route.request
+        url = route.request.url
         response = await route.fetch(max_redirects=0, timeout=LOAD_TIMEOUT)
-        # 307 and 308 tell the browser to send the same form, password included, to a new address.
-        target = urljoin(request.url, response.headers.get("location", ""))
-        if response.status in (307, 308) and not self.policy.allows(target):
-            self._note_blocked(target)
-            await route.abort("aborted")
+        # 307 and 308 say "send the same form, password included, to this new address". Check each one.
+        for _ in range(MAX_FORWARDS):
+            if response.status not in (307, 308):
+                break
+            url = urljoin(url, response.headers.get("location", ""))
+            if not self.policy.allows(url):
+                self._note_blocked(url)
+                await route.abort("aborted")
+                return
+            response = await route.fetch(url=url, max_redirects=0, timeout=LOAD_TIMEOUT)
+        else:
+            await route.abort()  # it never stopped forwarding
+            return
+        # After forwarding, a relative next address must be read from the last page, not the first.
+        if url != route.request.url and response.headers.get("location"):
+            target = urljoin(url, response.headers["location"])
+            await route.fulfill(response=response, headers={**response.headers, "location": target})
         else:
             await route.fulfill(response=response)
+
+    def _private_socket(self, url: str) -> bool:
+        """Is this a live connection (WebSocket) into the local network that the task did not name?"""
+        address = re.sub(r"^ws", "http", url)
+        return is_private(address) and not self.policy.allows(address)
+
+    def _private_frames(self) -> list:
+        """Frames that ended up showing something from the local network."""
+        return [frame for frame in self.page.frames[1:] if frame.url.startswith("http")
+                and is_private(frame.url) and not self.policy.allows(frame.url)]
 
     def _on_request(self, request) -> None:
         """Keep track of pages that are still loading."""
@@ -319,6 +352,9 @@ class Browser:
                 pass
             if not self._readable(self.page.url):
                 await self.page.goto("about:blank")
+        # A frame can be redirected into the local network, which _route does not see. Remove it.
+        for frame in self._private_frames():
+            await (await frame.frame_element()).evaluate("frame => frame.remove()")
 
     # --- reading the page ---
 
@@ -346,6 +382,8 @@ class Browser:
         title = await asyncio.wait_for(self.page.title(), 3)
         if self.page.url != url:
             raise PlaywrightError("the page moved while it was being read")
+        if self._private_frames():
+            raise PlaywrightError("a frame from the local network appeared while reading")
         return url, title, outline, text
 
     async def perceive(self) -> PageView:
@@ -528,7 +566,9 @@ class Browser:
                 self._note_blocked(owner)
                 return False, "", None
             if not self.vault.may_type_on(text, owner):
-                self._password_site = urlsplit(owner).hostname
+                parts = urlsplit(owner)
+                insecure = " (not a secure https address)" if parts.scheme != "https" else ""
+                self._password_site = f"{parts.hostname}{insecure}"
                 return False, f"this password was not given for {self._password_site}", None
         elif PLACEHOLDER.search(text):
             return False, "a password may only be typed into a login or password form", None

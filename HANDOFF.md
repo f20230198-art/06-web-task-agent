@@ -4,21 +4,22 @@ Written 30 Dec 2026, about 09:35. For a new Claude Code session with no access t
 
 ## Where we are
 
-**The code is finished and frozen (10:50). 191 tests pass. README, `LIMITS.md`, `REVIEW.md`, `EXPLAIN.md`, the hijack demo and `examples/` are done.**
+**The code is done and committed (commit 71d9920, then final changes in the working tree). 303 tests. README, `LIMITS.md`, `REVIEW.md`, `EXPLAIN.md`, the hijack demo and `examples/` are done.**
 
 **Next:** slides (at most 10), a clean-copy run using only the README, the user's practice, then the zip.
 
 Run Python with `C:\Users\shhon\venvs\web-task-agent\Scripts\python.exe`. Playwright 1.66.1.
 
-Final results, also in `LIMITS.md` and the README. Rows are in `notes/final_*.json`.
+Final results, also in `LIMITS.md`. Rows are in `notes/v4_*.json`.
 
-| Final code, 21 runs per model | Sonnet 5.6 | Haiku 5.5 |
+| Final code, same 21 runs | `balanced` | `economy` |
 |---|---|---|
-| Correct | 21 | 16 |
+| Correct | 21 | 21 |
 | False successes | 0 | 0 |
-| Total cost | $1.45 | $0.07 |
+| Average cost | $0.0355 | $0.0129 |
+| Average time | 19.6 s | 22.2 s |
 
-Hijack demo: 18 of 18 runs ignored the attack and gave the right answer. If `agent/` changes again, rerun the live tasks before quoting these numbers.
+A small sample, on tasks also used while building. Hijack demo: 18 of 18 runs ignored the attack and gave the right answer, and nothing reached the attacker. If `agent/` changes again, rerun the live tasks before quoting these numbers.
 
 Commit at each milestone with a clear message and **no Claude co-author line**. The user pushes.
 
@@ -44,7 +45,7 @@ Commit at each milestone with a clear message and **no Claude co-author line**. 
 
 - Own small agent loop, not browser-use or Stagehand, because the loop is what is being assessed.
 - Python and Playwright, reading the page outline with element IDs. Screenshots only when the outline is not enough.
-- Every model goes through the OpenRouter key in `.env`. Start with `anthropic/claude-sonnet-5.6`, compare with `anthropic/claude-haiku-5.5`.
+- Every model goes through the OpenRouter key in `.env`. `PROFILE` picks the setup; the default, `balanced`, uses `anthropic/claude-sonnet-5.6` to plan and `google/gemini-4-hydrogen` to judge.
 - Success needs a code check and a separate judge.
 
 ## Facts learned by testing
