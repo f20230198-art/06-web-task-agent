@@ -1,6 +1,6 @@
 # Web Task Agent
 
-You send a web task in plain English, from Telegram or the command line. The agent opens its own fresh Chromium browser, reads each page, picks the next step (or a few for one form), and asks you when it is stuck. A language model on OpenRouter suggests each step. Code decides what is allowed. A task is reported as `SUCCESS` only when a code check of the evidence and a separate judge call both agree. No steps are written for any particular website.
+You send a web task in plain English, from Telegram or the command line. The agent opens its own fresh Chromium browser, reads each page, picks the next step (or a few for one form), and asks you when it is stuck. A language model on OpenRouter suggests each step. Code decides what is allowed. A task is reported as `SUCCESS` only when a code check of the evidence and a separate judge call both agree. No steps are written for any particular website. `FEATURES.md` lists every feature.
 
 ## What you need
 
@@ -170,6 +170,7 @@ python -m ruff check .
 | `tests/` | Tests, local test pages, live task runner, hijack demo |
 | `examples/` | Real run reports with screenshots, including a blocked one |
 | `DESIGN.md`, `PLAN.md`, `RESEARCH.md`, `REVIEW.md` | Design, plan, research and code review notes |
+| `FEATURES.md` | Every feature, what it does and where it is |
 | `LIMITS.md` | What it cannot do reliably |
 | `EXPLAIN.md` | A guided explanation of the code |
 
